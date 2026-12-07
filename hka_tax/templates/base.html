@@ -6,58 +6,78 @@
   <title>{% block titel %}HKA Tax{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-{% set menue = [
-  ("Buchhaltung", [
-    ("uebersicht", "/", "Übersicht"),
-    ("beleg", "/belege/neu", "Belege hochladen"),
-    ("pruefen", "/pruefen", "Prüfen & freigeben"),
-    ("ustva", "/ustva", "Umsatzsteuervoranmeldung"),
-    ("bank", "/bank", "Bank"),
-    ("opos", "/opos", "Offene Posten"),
-    ("journal", "/journal", "Journal"),
-  ]),
-  ("Allgemein", [
-    ("konten", "/konten", "Konten"),
-    ("einstellungen", "/einstellungen", "Einstellungen"),
-  ]),
-] %}
+<body class="mit-leiste">
+{# Das Menü steht in hka_tax/navigation.py. Neue Seiten dort eintragen, nicht hier. #}
+{% set wo = nav.finde(aktiv) if aktiv else None %}
 <header class="kopf">
-  <button type="button" class="menue-knopf" id="menue-knopf" aria-expanded="false" aria-controls="menue" aria-label="Menü öffnen">
+  <button type="button" class="menue-knopf" id="menue-knopf" aria-expanded="false" aria-controls="leiste" aria-label="Menü öffnen">
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     {% if offen_anzahl %}<span class="punkt" title="{{ offen_anzahl }} warten auf Freigabe"></span>{% endif %}
   </button>
   <a class="logo" href="/">HKA <span>Tax</span></a>
-  {% for gruppe, eintraege in menue %}{% for key, url, name in eintraege if key == aktiv %}
-  <span class="wo"><span class="leise">{{ gruppe }} ›</span> {{ name }}</span>
-  {% endfor %}{% endfor %}
+  <form class="suche" method="get" action="/suche" role="search">
+    <input type="search" name="q" value="{{ such_q }}" placeholder="Suchen: Beleg, Partner, Konto, Betrag …" aria-label="Suchen">
+  </form>
+  <form class="zeitraum" method="get" action="/zeitraum">
+    <label for="zr-monat">Zeitraum</label>
+    <select name="monat" id="zr-monat" onchange="this.form.submit()">
+      {% for m in zr_monate %}<option value="{{ m }}" {{ 'selected' if m == zr_monat }}>{{ zr_name(m) }}</option>{% endfor %}
+    </select>
+    <input type="hidden" name="zurueck" value="{{ request.url.path }}">
+    <noscript><button type="submit" class="klein">OK</button></noscript>
+  </form>
+  <a class="knopf primaer beleg-knopf" href="/belege/neu">+ Beleg hochladen</a>
 </header>
 <div class="menue-schleier" id="menue-schleier" hidden></div>
-<nav class="menue" id="menue" aria-label="Hauptmenü" hidden>
-  {% for gruppe, eintraege in menue %}
-  <div class="menue-gruppe">
-    <div class="menue-titel">{{ gruppe }}</div>
+<nav class="leiste" id="leiste" aria-label="Hauptmenü">
+  <a href="/" class="eintrag {{ 'aktiv' if aktiv == 'uebersicht' }}">Übersicht</a>
+  {% for gruppe, offen, eintraege in nav.gruppen %}
+  {% set hier = eintraege | selectattr(0, 'equalto', aktiv) | list %}
+  <details class="gruppe" data-gruppe="{{ gruppe }}" {{ 'open' if offen or hier }}{{ ' data-hier' if hier }}>
+    <summary>{{ gruppe }}</summary>
     {% for key, url, name in eintraege %}
-    <a href="{{ url }}" class="{{ 'aktiv' if aktiv == key }}">{{ name }}{% if key == 'pruefen' and offen_anzahl %}<span class="badge">{{ offen_anzahl }}</span>{% endif %}</a>
+    <a href="{{ url }}" class="eintrag {{ 'aktiv' if aktiv == key }}">{{ name }}
+      {%- if key == 'pruefen' and offen_anzahl %}<span class="badge" title="warten auf Freigabe">{{ offen_anzahl }}</span>{% endif %}
+      {%- if key == 'bank' and ohne_beleg_anzahl %}<span class="badge warn" title="Bankbuchungen ohne Beleg">{{ ohne_beleg_anzahl }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </details>
+  {% endfor %}
+  <div class="leiste-unten">
+    {% for key, url, name in nav.unten %}
+    <a href="{{ url }}" class="eintrag {{ 'aktiv' if aktiv == key }}">{{ name }}</a>
     {% endfor %}
   </div>
-  {% endfor %}
 </nav>
 <script>
 (function () {
-  var knopf = document.getElementById("menue-knopf"), menue = document.getElementById("menue"),
+  var knopf = document.getElementById("menue-knopf"), leiste = document.getElementById("leiste"),
       schleier = document.getElementById("menue-schleier");
+  // Auf schmalen Bildschirmen klappt die Seitenleiste über den Menüknopf auf.
   function setzen(offen) {
-    menue.hidden = schleier.hidden = !offen;
+    leiste.classList.toggle("offen", offen);
+    schleier.hidden = !offen;
     knopf.setAttribute("aria-expanded", offen);
     knopf.setAttribute("aria-label", offen ? "Menü schließen" : "Menü öffnen");
   }
-  knopf.addEventListener("click", function () { setzen(menue.hidden); });
+  knopf.addEventListener("click", function () { setzen(!leiste.classList.contains("offen")); });
   schleier.addEventListener("click", function () { setzen(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") setzen(false); });
+  // Auf- und zugeklappte Gruppen merken. Die Gruppe der aktuellen Seite bleibt immer offen.
+  var gespeichert = {};
+  try { gespeichert = JSON.parse(localStorage.getItem("hka-menue") || "{}"); } catch (e) {}
+  document.querySelectorAll("details.gruppe").forEach(function (d) {
+    var name = d.dataset.gruppe;
+    if (name in gespeichert && !d.hasAttribute("data-hier")) d.open = gespeichert[name];
+    d.addEventListener("toggle", function () {
+      gespeichert[name] = d.open;
+      try { localStorage.setItem("hka-menue", JSON.stringify(gespeichert)); } catch (e) {}
+    });
+  });
 })();
 </script>
 <main>
+  {% if wo and wo[0] %}<div class="wo">{{ wo[0] }} › {{ wo[1] }}</div>{% endif %}
   {% if meldung %}<div class="meldung">{{ meldung }}</div>{% endif %}
   {% if fehler %}<div class="fehler">{{ fehler }}</div>{% endif %}
   {% block inhalt %}{% endblock %}
