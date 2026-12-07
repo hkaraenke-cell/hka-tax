@@ -58,6 +58,19 @@ Schlüssel anlegen: auf console.anthropic.com ein Konto anlegen, unter *Billing*
 Kosten: grob 3–6 Cent je Beleg mit Claude Opus 5.5 (Standard), etwa die Hälfte mit Sonnet 5.5, unter 1 Cent mit Haiku 5.5. Die Einstellungsseite zeigt eine Schätzung des bisherigen Verbrauchs.
 Datenschutz: Die Belegdatei bzw. die Bankumsätze werden dafür an Anthropic übertragen.
 
+## Steuerrecht (Menü-Gruppe „Steuerrecht“)
+
+Eigenes kleines Journal für alles, was steuerlich von der Buchhaltung abweicht. Die Buchhaltung selbst bleibt unverändert.
+
+- **Steuerbuchung erfassen**: entweder als *Hinzurechnung/Kürzung* außerhalb der Bilanz (z. B. Bußgelder, 30 % Bewirtung, Körperschaftsteuer, Investitionsabzugsbetrag) oder als *Buchungssatz Steuerbilanz* (Soll an Haben, z. B. abweichende Abschreibung, steuerlich nicht zulässige Rückstellung).
+- **Aus der Buchhaltung übernehmen**: das Programm erkennt Bewirtung (6640: 30 %, 6644), nicht abziehbare Geschenke (6620) und Ertragsteuern (7600–7699) und schlägt die Hinzurechnung vor. Kommen später Buchungen dazu, wird nur die Differenz vorgeschlagen.
+- **Entwurf → Buchen**: Entwürfe sind änderbar und löschbar. Gebuchtes wird nicht mehr geändert oder gelöscht, nur storniert (Gegenbuchung).
+- **Überleitung**: Ergebnis laut Buchhaltung ± Steuerbilanz-Abweichungen = Steuerbilanzergebnis, + Hinzurechnungen − Kürzungen = vorläufiges zu versteuerndes Einkommen. CSV-Export.
+- **Steuer-Chat** (nur mit KI-Schlüssel in den Einstellungen, sonst aus): Problem beschreiben, die KI legt passende Einträge als Entwurf an oder korrigiert bestehende (bei gebuchten: Storno-Entwurf + neuer Entwurf). Gebucht wird erst mit deinem Klick. Übertragen werden die Kontensalden des Jahres und das Steuer-Journal.
+- Für den Jahresabschluss (Sicht Steuerbilanz) liefert `steuerrecht.steuerbilanz_abweichungen()` die gebuchten Steuerbilanz-Buchungssätze.
+
+Annahmen: Wirtschaftsjahr = Kalenderjahr; Verlustvortrag, Spendenhöchstbeträge und gewerbesteuerliche Hinzurechnungen rechnet das Programm nicht. Zusatzkonten in `hka_tax/steuerrecht.py` (ZUSATZKONTEN) bitte mit der Steuerberatung abgleichen.
+
 ## Fotos und eingescannte PDFs (optional)
 
 Digitale PDF-Rechnungen werden ohne Zusatzinstallation gelesen. Für Fotos und Scans braucht es die Texterkennung Tesseract:

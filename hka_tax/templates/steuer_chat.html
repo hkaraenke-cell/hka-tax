@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block titel %}Steuer-Chat · HKA Tax{% endblock %}
+{% block inhalt %}
+<div class="steuer-kopf">
+  <div>
+    <h1>Steuer-Chat</h1>
+    <p class="unter">Beschreib ein steuerliches Problem in eigenen Worten. Die KI kennt die Buchhaltung {{ jahr }} und das Steuer-Journal, schlägt Buchungen vor und legt sie als Entwurf an. Gebucht wird erst, wenn du es bestätigst.</p>
+  </div>
+  {% with jahr_ziel = "/steuerrecht/chat" %}{% include "_steuer_jahr.html" %}{% endwith %}
+</div>
+
+{% if not ki_einst.hat_schluessel %}
+<div class="karte ki-aus">
+  <strong>Der Steuer-Chat ist aus.</strong> Er braucht die KI (Claude). Solange in den
+  <a href="/einstellungen">Einstellungen</a> kein API-Schlüssel eingetragen ist, verlässt nichts deinen Rechner.
+  Steuerbuchungen kannst du jederzeit <a href="/steuerrecht/erfassen?jahr={{ jahr }}">von Hand erfassen</a>.
+</div>
+{% endif %}
+
+<div class="chat-raster">
+<div class="karte chat">
+  <div class="chat-verlauf">
+    {% if not verlauf %}
+    <div class="chat-leer">
+      <p>Zum Beispiel:</p>
+      <ul>
+        <li>„Übernimm die nicht abziehbaren Bewirtungskosten aus der Buchhaltung.“</li>
+        <li>„Wir haben 150 € Bußgeld fürs Falschparken als Aufwand gebucht.“</li>
+        <li>„Ich will für einen neuen Firmenwagen 2027 (40.000 €) einen Investitionsabzugsbetrag bilden.“</li>
+        <li>„Korrigiere S-3, der Betrag war 240 €.“</li>
+      </ul>
+    </div>
+    {% endif %}
+    {% for m in verlauf %}
+    <div class="blase {{ m.rolle }}">{{ m.text }}</div>
+    {% endfor %}
+    <span id="ende"></span>
+  </div>
+  <form method="post" action="/steuerrecht/chat" class="chat-eingabe" id="chat-form">
+    <input type="hidden" name="jahr" value="{{ jahr }}">
+    <textarea name="nachricht" rows="3" placeholder="{{ 'Problem beschreiben …' if ki_einst.hat_schluessel else 'Erst in den Einstellungen die KI einrichten.' }}" {{ 'disabled' if not ki_einst.hat_schluessel }} required></textarea>
+    <div class="aktionen" style="margin:8px 0 0">
+      <button type="submit" class="primaer" name="aktion" value="senden" {{ 'disabled' if not ki_einst.hat_schluessel }}>Senden</button>
+      {% if verlauf %}<button type="submit" name="aktion" value="leeren" formnovalidate class="klein">Chat leeren</button>{% endif %}
+      {% if ki_einst.hat_schluessel %}<span class="etikett">Modell: {{ ki_einst.modell_name }} · die Kontensalden {{ jahr }} und das Steuer-Journal werden an Anthropic übertragen.</span>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="karte">
+  <h2>Entwürfe aus dem Chat und von Hand</h2>
+  {% if entwuerfe %}
+  <table class="mini">
+    {% for s in entwuerfe %}
+    <tr>
+      <td>{% if s.art == 'bilanz' %}{{ s.soll }} an {{ s.haben }}{% else %}{{ 'Hinzurechnung' if s.richtung == 'hinzurechnung' else 'Kürzung' }}{% endif %}
+        <span class="erklaerung">{{ s.text }}</span></td>
+      <td class="zahl-z">{{ s.betrag_cent | euro }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="aktionen">
+    <form method="post" action="/steuerrecht/alle-buchen" class="inline"><input type="hidden" name="jahr" value="{{ jahr }}"><button class="primaer klein">Alle buchen</button></form>
+    <a href="/steuerrecht?jahr={{ jahr }}">Einzeln prüfen</a>
+  </div>
+  {% else %}
+  <p class="etikett">Keine offenen Entwürfe.</p>
+  {% endif %}
+</div>
+</div>
+<script>
+(function () {
+  var f = document.getElementById("chat-form"), t = f.nachricht;
+  t.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) f.requestSubmit(); });
+  f.addEventListener("submit", function (e) {
+    if (e.submitter && e.submitter.value === "senden") { e.submitter.disabled = true; e.submitter.textContent = "KI denkt nach …"; }
+  });
+  var v = document.querySelector(".chat-verlauf"); v.scrollTop = v.scrollHeight;
+})();
+</script>
+{% endblock %}

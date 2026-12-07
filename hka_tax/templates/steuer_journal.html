@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block titel %}Steuer-Journal · HKA Tax{% endblock %}
+{% block inhalt %}
+<div class="steuer-kopf">
+  <div>
+    <h1>Steuer-Journal &amp; Überleitung</h1>
+    <p class="unter">Nur die steuerlichen Abweichungen von der Buchhaltung. Daraus ergibt sich das Steuerbilanzergebnis und das zu versteuernde Einkommen.</p>
+  </div>
+  {% with jahr_ziel = "/steuerrecht" %}{% include "_steuer_jahr.html" %}{% endwith %}
+</div>
+
+{% if offene_vorschlaege %}
+<div class="karte steuer-vorschlag-hinweis">
+  <strong>{{ offene_vorschlaege | length }} Punkt{{ 'e' if offene_vorschlaege | length != 1 }} aus der Buchhaltung {{ jahr }} {{ 'sind' if offene_vorschlaege | length != 1 else 'ist' }} steuerlich noch nicht berücksichtigt:</strong>
+  <ul>
+    {% for v in offene_vorschlaege %}
+    <li>
+      <form class="inline" method="post" action="/steuerrecht/uebernehmen">
+        <input type="hidden" name="jahr" value="{{ jahr }}"><input type="hidden" name="regel" value="{{ v.key }}">
+        {{ v.kategorie_name }}: {{ 'Hinzurechnung' if v.richtung == 'hinzurechnung' else 'Kürzung' }} <strong>{{ v.betrag | euro }}</strong>
+        <span class="etikett">({{ v.erklaerung }})</span>
+        <button type="submit" class="klein">Übernehmen</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="steuer-raster">
+<div class="karte">
+  <h2>Überleitung {{ jahr }}</h2>
+  <table class="ueberleitung">
+    <tr><td>Ergebnis laut Buchhaltung (Handelsbilanz)<span class="erklaerung">Erträge minus Aufwendungen aller freigegebenen Buchungen {{ jahr }}</span></td><td class="zahl-z">{{ u.handel | euro }}</td></tr>
+    <tr><td>± Abweichungen Steuerbilanz<span class="erklaerung">Buchungen, die nur steuerlich gelten</span></td><td class="zahl-z {{ 'minus' if u.bilanz < 0 }}">{{ u.bilanz | euro }}</td></tr>
+    <tr class="zwischen"><td>= Steuerbilanzergebnis</td><td class="zahl-z">{{ u.steuerbilanz | euro }}</td></tr>
+    <tr><td>+ Hinzurechnungen<span class="erklaerung">nicht abziehbare Ausgaben</span></td><td class="zahl-z">{{ u.hinzurechnungen | euro }}</td></tr>
+    {% for name, grundlage, betrag in u.kategorien %}
+    <tr class="detail"><td>{{ name }}{% if grundlage %} <span class="etikett">· {{ grundlage }}</span>{% endif %}</td><td class="zahl-z {{ 'minus' if betrag < 0 }}">{{ betrag | euro }}</td></tr>
+    {% endfor %}
+    <tr><td>− Kürzungen<span class="erklaerung">steuerfreie Erträge, Abzugsbeträge</span></td><td class="zahl-z">{{ u.kuerzungen | euro }}</td></tr>
+    <tr class="ergebnis"><td>= vorläufiges zu versteuerndes Einkommen</td><td class="zahl-z">{{ u.einkommen | euro }}</td></tr>
+  </table>
+  <p class="etikett">Nur gebuchte Einträge zählen{% if u.entwuerfe %}, {{ u.entwuerfe }} Entwurf/Entwürfe noch nicht{% endif %}. Ohne Verlustvortrag, Spendenhöchstbeträge und gewerbesteuerliche Hinzurechnungen.</p>
+</div>
+
+<div class="karte">
+  <h2>So funktioniert es</h2>
+  <ol class="schritte">
+    <li><a href="/steuerrecht/erfassen?jahr={{ jahr }}">Steuerbuchung erfassen</a>: von Hand, als Buchungssatz (Steuerbilanz) oder als Hinzurechnung/Kürzung.</li>
+    <li>Aus der Buchhaltung übernehmen: z. B. 30 % der Bewirtung oder die Körperschaftsteuer, mit einem Klick.</li>
+    <li>Im <a href="/steuerrecht/chat?jahr={{ jahr }}">Steuer-Chat</a> das Problem beschreiben: die KI legt passende Entwürfe an oder korrigiert sie.</li>
+    <li>Entwürfe prüfen und buchen. Gebuchtes wird nicht mehr geändert, nur storniert.</li>
+  </ol>
+  <a class="knopf primaer" href="/steuerrecht/erfassen?jahr={{ jahr }}">Neue Steuerbuchung</a>
+  <a class="knopf" href="/steuerrecht.csv?jahr={{ jahr }}">CSV-Export</a>
+</div>
+</div>
+
+{% macro zeile(s, entwurf) %}
+<tr class="{{ 'storniert' if s.storniert_durch }}">
+  <td>{{ 'S-' ~ s.nr if s.nr else '–' }}</td>
+  <td>{{ s.datum | datum }}</td>
+  <td>
+    {% if s.art == 'bilanz' %}
+      <span class="marke">Steuerbilanz</span><br>
+      <a class="kontolink" title="{{ st.konto_name(s.soll) }}">{{ s.soll }}</a> an <a class="kontolink" title="{{ st.konto_name(s.haben) }}">{{ s.haben }}</a>
+      <span class="erklaerung">{{ st.konto_name(s.soll) }} an {{ st.konto_name(s.haben) }}</span>
+    {% else %}
+      <span class="marke {{ 'gelb' if s.richtung == 'hinzurechnung' else 'gruen' }}">{{ 'Hinzurechnung' if s.richtung == 'hinzurechnung' else 'Kürzung' }}</span>
+      <span class="erklaerung">{{ s.kategorie_name }}</span>
+    {% endif %}
+  </td>
+  <td class="zahl-z">{{ s.betrag_cent | euro }}</td>
+  <td class="zahl-z {{ 'minus' if s.wirkung < 0 }}">{{ ('+' if s.wirkung > 0 else '') ~ (s.wirkung | euro) if s.wirkung else '–' }}</td>
+  <td>{{ s.text }}
+    {% if s.begruendung %}<span class="erklaerung">{{ s.begruendung }}</span>{% endif %}
+    <span class="herkunft">{{ {'hand': 'von Hand', 'ki': 'KI', 'buchhaltung': 'aus Buchhaltung'}[s.herkunft] }}{% if s.storno_von %} · Storno{% endif %}{% if s.storniert_durch %} · storniert{% endif %}</span>
+  </td>
+  <td class="aktionen-zelle">
+    <form method="post" action="/steuerrecht/{{ s.id }}/aktion" class="inline">
+    {% if entwurf %}
+      <button name="aktion" value="buchen" class="klein primaer">Buchen</button>
+      {% if not s.storno_von %}<a class="knopf klein-k" href="/steuerrecht/erfassen?id={{ s.id }}">Ändern</a>{% endif %}
+      <button name="aktion" value="loeschen" class="klein gefahr">Löschen</button>
+    {% elif not s.storniert_durch and not s.storno_von %}
+      <button name="aktion" value="stornieren" class="klein">Stornieren</button>
+    {% endif %}
+    </form>
+  </td>
+</tr>
+{% endmacro %}
+
+{% if entwuerfe %}
+<div class="karte entwuerfe">
+  <div class="bwa-kopf">
+    <h2>Entwürfe ({{ entwuerfe | length }})</h2>
+    <form method="post" action="/steuerrecht/alle-buchen" class="inline"><input type="hidden" name="jahr" value="{{ jahr }}"><button class="primaer klein">Alle Entwürfe buchen</button></form>
+  </div>
+  <div class="tabelle-scroll">
+  <table class="steuer">
+    <tr><th>Nr.</th><th>Datum</th><th>Buchung</th><th class="zahl-z">Betrag</th><th class="zahl-z">Wirkung</th><th>Text</th><th></th></tr>
+    {% for s in entwuerfe %}{{ zeile(s, true) }}{% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="karte">
+  <h2>Gebucht</h2>
+  {% if gebucht %}
+  <div class="tabelle-scroll">
+  <table class="steuer">
+    <tr><th>Nr.</th><th>Datum</th><th>Buchung</th><th class="zahl-z">Betrag</th><th class="zahl-z">Wirkung</th><th>Text</th><th></th></tr>
+    {% for s in gebucht %}{{ zeile(s, false) }}{% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="leer" style="padding:24px">Noch keine Steuerbuchungen für {{ jahr }}.</p>
+  {% endif %}
+</div>
+{% endblock %}
