@@ -9,7 +9,13 @@
   {% with jahr_ziel = "/steuerrecht/chat" %}{% include "_steuer_jahr.html" %}{% endwith %}
 </div>
 
-{% if not ki_einst.hat_schluessel %}
+{% set chat_an = st.CHAT_AKTIV and ki_einst.hat_schluessel %}
+{% if not st.CHAT_AKTIV %}
+<div class="karte ki-aus">
+  <strong>Der Steuer-Chat ist vorbereitet, aber noch ausgeschaltet.</strong> Es werden keine Daten verschickt.
+  Steuerbuchungen kannst du <a href="/steuerrecht/erfassen?jahr={{ jahr }}">von Hand erfassen</a> oder aus der Buchhaltung übernehmen.
+</div>
+{% elif not ki_einst.hat_schluessel %}
 <div class="karte ki-aus">
   <strong>Der Steuer-Chat ist aus.</strong> Er braucht die KI (Claude). Solange in den
   <a href="/einstellungen">Einstellungen</a> kein API-Schlüssel eingetragen ist, verlässt nichts deinen Rechner.
@@ -38,11 +44,11 @@
   </div>
   <form method="post" action="/steuerrecht/chat" class="chat-eingabe" id="chat-form">
     <input type="hidden" name="jahr" value="{{ jahr }}">
-    <textarea name="nachricht" rows="3" placeholder="{{ 'Problem beschreiben …' if ki_einst.hat_schluessel else 'Erst in den Einstellungen die KI einrichten.' }}" {{ 'disabled' if not ki_einst.hat_schluessel }} required></textarea>
+    <textarea name="nachricht" rows="3" placeholder="{{ 'Problem beschreiben …' if chat_an else 'Der Chat ist ausgeschaltet.' }}" {{ 'disabled' if not chat_an }} required></textarea>
     <div class="aktionen" style="margin:8px 0 0">
-      <button type="submit" class="primaer" name="aktion" value="senden" {{ 'disabled' if not ki_einst.hat_schluessel }}>Senden</button>
+      <button type="submit" class="primaer" name="aktion" value="senden" {{ 'disabled' if not chat_an }}>Senden</button>
       {% if verlauf %}<button type="submit" name="aktion" value="leeren" formnovalidate class="klein">Chat leeren</button>{% endif %}
-      {% if ki_einst.hat_schluessel %}<span class="etikett">Modell: {{ ki_einst.modell_name }} · die Kontensalden {{ jahr }} und das Steuer-Journal werden an Anthropic übertragen.</span>{% endif %}
+      {% if chat_an %}<span class="etikett">Modell: {{ ki_einst.modell_name }} · die Kontensalden {{ jahr }} und das Steuer-Journal werden an Anthropic übertragen.</span>{% endif %}
     </div>
   </form>
 </div>

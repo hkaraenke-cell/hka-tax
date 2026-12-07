@@ -66,7 +66,7 @@ Eigenes kleines Journal für alles, was steuerlich von der Buchhaltung abweicht.
 - **Aus der Buchhaltung übernehmen**: das Programm erkennt Bewirtung (6640: 30 %, 6644), nicht abziehbare Geschenke (6620) und Ertragsteuern (7600–7699) und schlägt die Hinzurechnung vor. Kommen später Buchungen dazu, wird nur die Differenz vorgeschlagen.
 - **Entwurf → Buchen**: Entwürfe sind änderbar und löschbar. Gebuchtes wird nicht mehr geändert oder gelöscht, nur storniert (Gegenbuchung).
 - **Überleitung**: Ergebnis laut Buchhaltung ± Steuerbilanz-Abweichungen = Steuerbilanzergebnis, + Hinzurechnungen − Kürzungen = vorläufiges zu versteuerndes Einkommen. CSV-Export.
-- **Steuer-Chat** (nur mit KI-Schlüssel in den Einstellungen, sonst aus): Problem beschreiben, die KI legt passende Einträge als Entwurf an oder korrigiert bestehende (bei gebuchten: Storno-Entwurf + neuer Entwurf). Gebucht wird erst mit deinem Klick. Übertragen werden die Kontensalden des Jahres und das Steuer-Journal.
+- **Steuer-Chat** (vorerst ausgeschaltet, nur vorbereitet: `CHAT_AKTIV` in `hka_tax/steuerrecht.py`; braucht eingeschaltet zusätzlich den KI-Schlüssel): Problem beschreiben, die KI legt passende Einträge als Entwurf an oder korrigiert bestehende (bei gebuchten: Storno-Entwurf + neuer Entwurf). Gebucht wird erst mit deinem Klick. Übertragen werden die Kontensalden des Jahres und das Steuer-Journal.
 - Für den Jahresabschluss (Sicht Steuerbilanz) liefert `steuerrecht.steuerbilanz_abweichungen()` die gebuchten Steuerbilanz-Buchungssätze.
 
 Annahmen: Wirtschaftsjahr = Kalenderjahr; Verlustvortrag, Spendenhöchstbeträge und gewerbesteuerliche Hinzurechnungen rechnet das Programm nicht. Zusatzkonten in `hka_tax/steuerrecht.py` (ZUSATZKONTEN) bitte mit der Steuerberatung abgleichen.

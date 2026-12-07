@@ -423,6 +423,10 @@ def uebernehmen(con: sqlite3.Connection, jahr: str, key: str) -> int:
 
 
 # ---------- Steuer-Chat (KI) ----------
+# Hannes' Entscheidung (2026-12-07): Chat vorerst ganz aus, nur vorbereitet. Zum Einschalten auf True setzen
+# (braucht dann zusätzlich den API-Schlüssel in den Einstellungen).
+CHAT_AKTIV = False
+
 
 def chat_verlauf(con: sqlite3.Connection, jahr: str) -> list[dict]:
     return [dict(r) for r in con.execute("SELECT * FROM steuer_chat WHERE jahr=? ORDER BY id", (jahr,))]
@@ -515,6 +519,8 @@ def chat_senden(con: sqlite3.Connection, jahr: str, nachricht: str, einst, daten
     """
     from . import ki
 
+    if not CHAT_AKTIV:
+        raise Fehler("Der Steuer-Chat ist vorbereitet, aber noch nicht eingeschaltet.")
     nachricht = nachricht.strip()[:4000]
     if not nachricht:
         raise Fehler("Bitte eine Nachricht eingeben.")

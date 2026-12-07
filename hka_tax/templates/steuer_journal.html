@@ -49,7 +49,7 @@
   <ol class="schritte">
     <li><a href="/steuerrecht/erfassen?jahr={{ jahr }}">Steuerbuchung erfassen</a>: von Hand, als Buchungssatz (Steuerbilanz) oder als Hinzurechnung/Kürzung.</li>
     <li>Aus der Buchhaltung übernehmen: z. B. 30 % der Bewirtung oder die Körperschaftsteuer, mit einem Klick.</li>
-    <li>Im <a href="/steuerrecht/chat?jahr={{ jahr }}">Steuer-Chat</a> das Problem beschreiben: die KI legt passende Entwürfe an oder korrigiert sie.</li>
+    {% if st.CHAT_AKTIV %}<li>Im <a href="/steuerrecht/chat?jahr={{ jahr }}">Steuer-Chat</a> das Problem beschreiben: die KI legt passende Entwürfe an oder korrigiert sie.</li>{% endif %}
     <li>Entwürfe prüfen und buchen. Gebuchtes wird nicht mehr geändert, nur storniert.</li>
   </ol>
   <a class="knopf primaer" href="/steuerrecht/erfassen?jahr={{ jahr }}">Neue Steuerbuchung</a>

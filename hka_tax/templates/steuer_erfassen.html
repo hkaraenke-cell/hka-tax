@@ -108,7 +108,7 @@
       <li><strong>Kürzung</strong>, Investitionsabzugsbetrag: geplante Anschaffung 20.000 €, Abzug 50 % = 10.000 €.</li>
       <li><strong>Steuerbilanz</strong>, Rückstellung für drohende Verluste auflösen: 3070 an 6960.</li>
     </ul>
-    <p class="etikett">Unsicher? Im <a href="/steuerrecht/chat?jahr={{ jahr }}">Steuer-Chat</a> beschreiben, die KI schlägt die Buchung vor.</p>
+    {% if st.CHAT_AKTIV %}<p class="etikett">Unsicher? Im <a href="/steuerrecht/chat?jahr={{ jahr }}">Steuer-Chat</a> beschreiben, die KI schlägt die Buchung vor.</p>{% endif %}
   </div>
 </div>
 </div>

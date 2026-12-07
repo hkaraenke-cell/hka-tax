@@ -35,7 +35,15 @@ def test_seiten_und_menue(c):
     for url in ("/steuerrecht", "/steuerrecht/erfassen", "/steuerrecht/chat"):
         r = c.get(url)
         assert r.status_code == 200
-        assert "Steuerrecht" in r.text and "Steuer-Chat" in r.text
+        assert "Steuerrecht" in r.text and "Steuerbuchung erfassen" in r.text
+
+
+def test_chat_ist_vorerst_ganz_aus(c):
+    c.post("/einstellungen", data=dict(api_key="sk-ant-api03-" + "x" * 40, modell="claude-opus-5-5"))
+    assert 'href="/steuerrecht/chat"' not in c.get("/steuerrecht").text
+    assert "noch ausgeschaltet" in c.get("/steuerrecht/chat").text
+    r = c.post("/steuerrecht/chat", data=dict(jahr="2026", nachricht="Hallo"))
+    assert "noch nicht eingeschaltet" in r.text and c.aufrufe == []
 
 
 def test_manuell_hinzurechnung_und_ueberleitung(c):
@@ -109,13 +117,15 @@ def test_uebernahme_aus_buchhaltung(c):
     assert st.ueberleitung(con, "2026")["hinzurechnungen"] == 9000
 
 
-def test_chat_ohne_schluessel_ist_aus(c):
+def test_chat_ohne_schluessel_ist_aus(c, monkeypatch):
+    monkeypatch.setattr(st, "CHAT_AKTIV", True)
     assert "Der Steuer-Chat ist aus" in c.get("/steuerrecht/chat").text
     r = c.post("/steuerrecht/chat", data=dict(jahr="2026", nachricht="Hallo"))
     assert "API-Schlüssel" in r.text and c.aufrufe == []
 
 
-def test_chat_legt_entwuerfe_an_und_korrigiert(c):
+def test_chat_legt_entwuerfe_an_und_korrigiert(c, monkeypatch):
+    monkeypatch.setattr(st, "CHAT_AKTIV", True)
     con = c.app.state.con
     c.post("/einstellungen", data=dict(api_key="sk-ant-api03-" + "x" * 40, modell="claude-opus-5-5"))
     buchen_handel(c, "Gasthaus Krone", "Bewirtung Kunde", "119,00", "6640")
