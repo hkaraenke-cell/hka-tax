@@ -32,9 +32,15 @@ KONTEN: dict[str, Konto] = {
         # Erlöse
         Konto("4300", "Erlöse 7 % USt", "ertrag"),
         Konto("4400", "Erlöse 19 % USt", "ertrag"),
+        Konto("4730", "Gewährte Skonti", "ertrag"),
+        Konto("4731", "Gewährte Skonti 7 % USt", "ertrag"),
+        Konto("4736", "Gewährte Skonti 19 % USt", "ertrag"),
         # Material/Waren
         Konto("5300", "Wareneingang 7 % Vorsteuer", "aufwand"),
         Konto("5400", "Wareneingang 19 % Vorsteuer", "aufwand"),
+        Konto("5730", "Erhaltene Skonti", "aufwand"),
+        Konto("5731", "Erhaltene Skonti 7 % Vorsteuer", "aufwand"),
+        Konto("5736", "Erhaltene Skonti 19 % Vorsteuer", "aufwand"),
         # Sonstige betriebliche Aufwendungen
         Konto("6300", "Sonstige betriebliche Aufwendungen", "aufwand"),
         Konto("6310", "Miete (unbewegliche Wirtschaftsgüter)", "aufwand"),

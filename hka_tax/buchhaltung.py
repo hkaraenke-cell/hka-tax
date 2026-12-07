@@ -220,6 +220,10 @@ class Zeile:
     haben_cent: int
 
 
+# Personen-, Bank- und Kassenkonten: tragen nie die Steuer.
+GEGENKONTEN = {"1200", "1600", "1800", "3300"}
+
+
 def zeilen_berechnen(soll: str, haben: str, bu: str, brutto_cent: int) -> list[Zeile]:
     """Zerlegt einen Buchungssatz (Brutto, Soll, Haben, BU) in Journalzeilen.
 
@@ -236,9 +240,16 @@ def zeilen_berechnen(soll: str, haben: str, bu: str, brutto_cent: int) -> list[Z
         raise Fehler(f"Steuerschlüssel „{bu}“ ist unbekannt.")
 
     netto, steuer = steuer_aufteilen(brutto_cent, sk.satz)
-    if sk.seite == "soll":
+    seite = sk.seite
+    # Steuer gehört zum Sachkonto. Steht das Sachkonto auf der anderen Seite (z. B. Skonto:
+    # Soll 3300 an Haben 5736), wird die Steuer dort korrigiert (Vorsteuer im Haben).
+    if seite == "soll" and soll in GEGENKONTEN and haben not in GEGENKONTEN:
+        seite = "haben"
+    elif seite == "haben" and haben in GEGENKONTEN and soll not in GEGENKONTEN:
+        seite = "soll"
+    if seite == "soll":
         zeilen = [Zeile(soll, netto, 0), Zeile(sk.steuerkonto, steuer, 0), Zeile(haben, 0, brutto_cent)]
-    elif sk.seite == "haben":
+    elif seite == "haben":
         zeilen = [Zeile(soll, brutto_cent, 0), Zeile(haben, 0, netto), Zeile(sk.steuerkonto, 0, steuer)]
     else:
         zeilen = [Zeile(soll, brutto_cent, 0), Zeile(haben, 0, brutto_cent)]
@@ -262,7 +273,7 @@ def vorschlag_aendern(con: sqlite3.Connection, vid: int, soll: str, haben: str, 
 def freigeben(con: sqlite3.Connection, vid: int) -> int:
     """Schreibt den Vorschlag ins Journal fest. Gibt die Buchungsnummer zurück."""
     v = con.execute(
-        "SELECT v.*, b.datum, b.belegnr, b.brutto_cent, b.art, b.partner"
+        "SELECT v.*, b.datum, b.belegnr, COALESCE(v.betrag_cent, b.brutto_cent) AS brutto_cent, b.art, b.partner"
         " FROM vorschlaege v JOIN belege b ON b.id = v.beleg_id WHERE v.id=?",
         (vid,),
     ).fetchone()
@@ -296,19 +307,27 @@ def freigeben(con: sqlite3.Connection, vid: int) -> int:
 
 
 def ablehnen(con: sqlite3.Connection, vid: int) -> None:
+    """Lehnt den Vorschlag ab. Gehört er zu einem aufgeteilten Bankumsatz (Skonto, Sammelzahlung),
+    werden die anderen noch offenen Teile mit abgelehnt, damit nichts Halbes gebucht wird."""
     n = con.execute(
         "UPDATE vorschlaege SET status='abgelehnt', geprueft_am=datetime('now') WHERE id=? AND status='offen'",
         (vid,),
     ).rowcount
     if not n:
         raise Fehler("Vorschlag nicht gefunden oder bereits geprüft.")
+    con.execute(
+        "UPDATE vorschlaege SET status='abgelehnt', geprueft_am=datetime('now')"
+        " WHERE status='offen' AND ausgleich_beleg_id IS NOT NULL"
+        "   AND beleg_id = (SELECT beleg_id FROM vorschlaege WHERE id=? AND ausgleich_beleg_id IS NOT NULL)",
+        (vid,))
 
 
 # ---------- Auswertungen ----------
 
 def offene_vorschlaege(con: sqlite3.Connection) -> list[dict]:
     rows = con.execute(
-        "SELECT v.*, b.datum, b.belegnr, b.partner, b.beschreibung, b.brutto_cent, b.art, b.zahlungsart, b.datei,"
+        "SELECT v.*, b.datum, b.belegnr, b.partner, b.beschreibung, COALESCE(v.betrag_cent, b.brutto_cent) AS brutto_cent,"
+        "       b.brutto_cent AS beleg_brutto_cent, b.art, b.zahlungsart, b.datei,"
         "       EXISTS (SELECT 1 FROM bankumsaetze u WHERE u.beleg_id = b.id) AS aus_bank,"
         "       ob.belegnr AS ausgleich_nr, ob.datum AS ausgleich_datum"
         " FROM vorschlaege v JOIN belege b ON b.id = v.beleg_id"

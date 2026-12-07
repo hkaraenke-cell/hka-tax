@@ -185,7 +185,7 @@ def berechnen(con: sqlite3.Connection, zr: Zeitraum) -> Voranmeldung:
 
     von, bis = zr.von.isoformat(), zr.bis.isoformat()
     rows = con.execute(
-        "SELECT v.id, v.bu, v.status, v.hinweise, b.art, b.brutto_cent, b.partner, b.belegnr"
+        "SELECT v.*, b.art, b.brutto_cent AS beleg_brutto_cent, b.partner, b.belegnr"
         " FROM vorschlaege v JOIN belege b ON b.id = v.beleg_id"
         " WHERE b.datum >= ? AND b.datum < ? AND v.status IN ('offen','freigegeben')",
         (von, bis)).fetchall()
@@ -197,7 +197,10 @@ def berechnen(con: sqlite3.Connection, zr: Zeitraum) -> Voranmeldung:
 
     offen, ohne_ust, reverse = 0, [], []
     for r in rows:
-        if r["id"] in ausgleich:
+        # Zahlungsausgleiche sind keine Umsätze. Ausnahme Skonto (Ausgleich mit Steuerschlüssel):
+        # mindert im Zahlungsmonat die Umsatzsteuer bzw. Vorsteuer (§ 17 UStG).
+        skonto = r["id"] in ausgleich and r["bu"]
+        if r["id"] in ausgleich and not skonto:
             continue
         if r["status"] == "offen":
             offen += 1
@@ -206,7 +209,10 @@ def berechnen(con: sqlite3.Connection, zr: Zeitraum) -> Voranmeldung:
         sk = STEUERSCHLUESSEL.get(r["bu"])
         if sk is None:
             continue
-        netto, steuer = steuer_aufteilen(r["brutto_cent"], sk.satz)
+        brutto = r["betrag_cent"] if "betrag_cent" in r.keys() and r["betrag_cent"] else r["beleg_brutto_cent"]
+        netto, steuer = steuer_aufteilen(brutto, sk.satz)
+        if skonto:
+            netto, steuer = -netto, -steuer
         if r["bu"] == "3":
             k81.bemessung_cent += netto
             k81.steuer_cent += steuer
@@ -215,7 +221,7 @@ def berechnen(con: sqlite3.Connection, zr: Zeitraum) -> Voranmeldung:
             k86.steuer_cent += steuer
         elif r["bu"] in ("9", "8"):
             k66.steuer_cent += steuer
-        elif r["art"] == "ausgang":
+        elif r["art"] == "ausgang" and not skonto:
             ohne_ust.append(f"{r['partner']} ({r['belegnr']})")
         if r["art"] == "eingang" and "Reverse-Charge" in (r["hinweise"] or ""):
             reverse.append(f"{r['partner']} ({r['belegnr']})")

@@ -139,14 +139,20 @@ def test_bank_mit_ki(app):
         {"nr": 7, "rechnung_id": 0, "konto": "1800", "steuerschluessel": "", "begruendung": "ungültig"},
     ]
     csv = ("Buchungstag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck;Betrag\n"
-           "06.11.2026;Kunz;Rg 99 abzgl 2% Skonto;-98,00\n"
+           "06.11.2026;K. Ltd;Rg 99 abzgl 2% Skonto;-98,00\n"
            "30.11.2026;;Entgelt;-9,90\n").encode()
     r = app.post("/bank/import", data={"zeitraum": "alle"}, files={"datei": ("a.csv", csv, "text/csv")})
-    assert "die KI hat 0 weitere Zahlung(en) zugeordnet und 1 Konto-Vorschläge" in r.text
-    assert "Rechnung R-99 von Druckerei Kunz (Differenz 2,00 €" in r.text
+    assert "die KI hat 1 weitere Zahlung(en) zugeordnet und 1 Konto-Vorschläge" in r.text
+    assert "KI-Zuordnung, vermutlich Skonto (Differenz 2,00 €)" in r.text and 'value="5730"' in r.text
     assert "KI-Vorschlag: Kontoführung." in r.text and 'value="6855"' in r.text
     gesendet = app.aufrufe[-1][1][0]["text"]
     assert "Rg 99 abzgl 2% Skonto" in gesendet and "Druckerei Kunz" in gesendet
+    assert bank_rest(con, bid) == 0
+
+
+def bank_rest(con, bid):
+    from hka_tax import bank
+    return next((p["rest_cent"] for p in bank.offene_posten(con) if p["id"] == bid), 0)
 
 
 def test_bank_ki_fehler_bricht_import_nicht_ab(app, monkeypatch):

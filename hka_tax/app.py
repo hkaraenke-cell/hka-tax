@@ -348,7 +348,9 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
             return weiter("/bank", fehler=str(e))
         teile = [f"{erg.neu} Umsätze eingelesen"]
         if erg.zugeordnet:
-            teile.append(f"{erg.zugeordnet} offenen Rechnungen zugeordnet")
+            arten = [f"{n} {t}" for n, t in ((erg.skonto, "mit Skonto"), (erg.teilzahlungen, "Teilzahlung(en)"),
+                                             (erg.sammelzahlungen, "Sammelzahlung(en)")) if n]
+            teile.append(f"{erg.zugeordnet} offenen Rechnungen zugeordnet" + (f" (davon {', '.join(arten)})" if arten else ""))
         if erg.bereits_erfasst:
             teile.append(f"{erg.bereits_erfasst} waren schon als Beleg erfasst")
         if erg.doppelt:
@@ -494,11 +496,17 @@ BEISPIELE = [
     ("H-5531", f"{_m}-10", "eingang", "Hotel Adler", "Übernachtung Messe", 12840, "bank"),
     ("AR-1001", f"{_m}-12", "ausgang", "Müller Maschinenbau GmbH", "Beratungsleistung November", 595000, "offen"),
     ("X-1", f"{_m}-14", "eingang", "Hausmeister Krause", "Sonstiges", 4000, "bank"),
+    # Für Skonto, Sammel- und Teilzahlung im Beispiel-Kontoauszug
+    ("PL-552", f"{_m}-04", "eingang", "Papier Lange GmbH", "Kopierpapier", 59500, "offen"),
+    ("AR-1002", f"{_m}-05", "ausgang", "Becker Handel KG", "Schulung Teil 1", 119000, "offen"),
+    ("AR-1003", f"{_m}-07", "ausgang", "Becker Handel KG", "Schulung Teil 2", 238000, "offen"),
+    ("AR-1004", f"{_m}-09", "ausgang", "Schulz Logistik GmbH", "Projekt Lagerplanung", 476000, "offen"),
 ]
 
 
 def BEISPIEL_KONTOAUSZUG() -> str:
-    """Passt zu den Beispielbelegen: zeigt Ausziffern, „schon erfasst“ und neue Buchungen."""
+    """Passt zu den Beispielbelegen: zeigt Ausziffern (auch Skonto, Sammel- und Teilzahlung),
+    „schon erfasst“ und neue Buchungen."""
     m = date.today()
     d = lambda tag: f"{tag:02d}.{m.month:02d}.{m.year}"
     zeilen = [
@@ -512,5 +520,8 @@ def BEISPIEL_KONTOAUSZUG() -> str:
         f"{d(20)};{d(20)};Müller Maschinenbau GmbH;AR-1001 Beratung;5.950,00;EUR",
         f"{d(28)};{d(28)};;Kontoführungsentgelt;-9,90;EUR",
         f"{d(28)};{d(28)};Stadtwerke Musterstadt;Abschlag Strom;-85,00;EUR",
+        f"{d(16)};{d(16)};Papier Lange GmbH;Rg. PL-552 abzgl. 2 % Skonto;-583,10;EUR",
+        f"{d(18)};{d(18)};Becker Handel KG;AR-1002 AR-1003;3.570,00;EUR",
+        f"{d(22)};{d(22)};Schulz Logistik GmbH;Abschlag zu AR-1004;2.000,00;EUR",
     ]
     return "\r\n".join(zeilen) + "\r\n"

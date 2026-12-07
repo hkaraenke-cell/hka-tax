@@ -9,10 +9,12 @@ ANNAHMEN:
   ZAHLUNGSZIEL_TAGE ab Rechnungsdatum.
 - Belege, deren Buchung noch in „Prüfen & freigeben“ liegt, zählen schon mit
   (gekennzeichnet). Abgelehnte Belege zählen nicht.
-- Nur vollständige Zahlungen gleichen aus, Teilzahlungen gibt es noch nicht.
+- Freigegebene Teilzahlungen und Skonti mindern den offenen Betrag (offen_cent).
 """
 
 import sqlite3
+
+from .bank import ausgeglichen_sql
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -26,11 +28,11 @@ class Liste:
 
     @property
     def summe(self) -> int:
-        return sum(p["brutto_cent"] for p in self.posten)
+        return sum(p["offen_cent"] for p in self.posten)
 
     @property
     def ueberfaellig(self) -> int:
-        return sum(p["brutto_cent"] for p in self.posten if p["ueberfaellig"])
+        return sum(p["offen_cent"] for p in self.posten if p["ueberfaellig"])
 
     @property
     def partner(self) -> list[tuple[str, int, int]]:
@@ -39,21 +41,22 @@ class Liste:
         for p in self.posten:
             e = s.setdefault(p["partner"], [0, 0])
             e[0] += 1
-            e[1] += p["brutto_cent"]
+            e[1] += p["offen_cent"]
         return sorted(((k, a, b) for k, (a, b) in s.items()), key=lambda x: -x[2])
 
 
 def listen(con: sqlite3.Connection, stichtag: date | None = None) -> dict[str, Liste]:
     stichtag = stichtag or date.today()
+    bezahlt = ausgeglichen_sql("'freigegeben'")
     rows = con.execute(
-        "SELECT b.id, b.belegnr, b.datum, b.art, b.partner, b.beschreibung, b.brutto_cent, b.datei,"
+        "SELECT * FROM (SELECT b.id, b.belegnr, b.datum, b.art, b.partner, b.beschreibung, b.brutto_cent, b.datei,"
+        f"       b.brutto_cent - {bezahlt} AS offen_cent,"
         "       v.status AS buchung_status,"
         "       (SELECT a.status FROM vorschlaege a WHERE a.ausgleich_beleg_id = b.id AND a.status = 'offen'"
         "        LIMIT 1) AS zahlung_wartet"
         " FROM belege b JOIN vorschlaege v ON v.beleg_id = b.id AND v.ausgleich_beleg_id IS NULL"
         " WHERE b.zahlungsart = 'offen' AND v.status IN ('offen', 'freigegeben')"
-        "   AND NOT EXISTS (SELECT 1 FROM vorschlaege a WHERE a.ausgleich_beleg_id = b.id AND a.status = 'freigegeben')"
-        " ORDER BY b.datum, b.id",
+        ") WHERE offen_cent > 0 ORDER BY datum, id",
     ).fetchall()
     erg = {"ausgang": Liste("ausgang"), "eingang": Liste("eingang")}
     for r in rows:

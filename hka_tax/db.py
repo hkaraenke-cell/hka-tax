@@ -99,6 +99,10 @@ def _migrieren(con: sqlite3.Connection) -> None:
         # Gesetzt, wenn der Vorschlag eine offene Rechnung ausgleicht (Ausziffern).
         con.execute("ALTER TABLE vorschlaege ADD COLUMN ausgleich_beleg_id INTEGER REFERENCES belege(id)")
         con.commit()
+    if "betrag_cent" not in spalten:
+        # Gesetzt, wenn der Vorschlag nicht den ganzen Belegbetrag bucht (Skonto, Teil- oder Sammelzahlung).
+        con.execute("ALTER TABLE vorschlaege ADD COLUMN betrag_cent INTEGER")
+        con.commit()
     belege = {r["name"] for r in con.execute("PRAGMA table_info(belege)")}
     if "ohne_beleg_grund" not in belege:
         # Gesetzt, wenn bewusst kein eigener Beleg nötig ist (z. B. Bankgebühren laut Kontoauszug).
