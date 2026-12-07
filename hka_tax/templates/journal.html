@@ -2,7 +2,7 @@
 {% block titel %}Journal · HKA Tax{% endblock %}
 {% block inhalt %}
 <h1>Journal</h1>
-<p class="unter">Alle freigegebenen Buchungen. Falsche Buchungen werden storniert (Gegenbuchung) statt gelöscht, so bleibt nachvollziehbar, was passiert ist.
+<p class="unter">Alle freigegebenen Buchungen.{% if fest_bis %} Festgeschrieben bis einschließlich {{ fest_bis_name }}.{% endif %} Falsche Buchungen werden storniert (Gegenbuchung) statt gelöscht, so bleibt nachvollziehbar, was passiert ist.
 <a href="/journal.csv{{ '?' ~ csv_q if csv_q }}">{{ 'Auswahl' if gefiltert else 'Alles' }} als CSV exportieren</a></p>
 
 <form class="karte journal-filter keindruck" method="get" action="/journal">
@@ -67,10 +67,11 @@
       <td>{% if loop.first %}{{ g.text }}
         {% if g.storniert_durch %}<span class="marke rot">storniert durch Nr. {{ g.storniert_durch }}</span>{% endif %}
         {% if g.storno_zu %}<span class="marke gelb">Storno</span>{% endif %}
+        {% if g.festgeschrieben %}<span class="marke" title="Monat festgeschrieben: nicht mehr änderbar">festgeschrieben</span>{% endif %}
       {% endif %}</td>
       <td class="keindruck">{% if loop.first and not g.storniert_durch and not g.storno_zu %}
         <form method="post" action="/journal/{{ g.nr }}/stornieren" style="margin:0"
-              onsubmit="return confirm('Buchung {{ g.nr }} stornieren? Es wird eine Gegenbuchung angelegt, der Beleg geht zurück zu „Prüfen & freigeben“.')">
+              onsubmit="return confirm('Buchung {{ g.nr }} stornieren? Es wird eine Gegenbuchung angelegt{{ ' (mit heutigem Datum, weil der Monat festgeschrieben ist)' if g.festgeschrieben }}, der Beleg geht zurück zu „Prüfen & freigeben“.')">
           <button type="submit" class="klein gefahr" title="Buchung rückgängig machen">Stornieren</button>
         </form>
       {% endif %}</td>

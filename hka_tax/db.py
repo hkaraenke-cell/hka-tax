@@ -109,3 +109,7 @@ def _migrieren(con: sqlite3.Connection) -> None:
         # Bei Stornobuchungen: Nummer der Buchung, die damit rückgängig gemacht wird.
         con.execute("ALTER TABLE buchungen ADD COLUMN storno_zu INTEGER")
         con.commit()
+
+    from . import festschreibung
+    festschreibung.einrichten(con)  # Sperren fürs Journal (GoBD), nach allen Spalten-Ergänzungen
+    con.commit()

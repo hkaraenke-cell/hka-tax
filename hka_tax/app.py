@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from . import bank
 from . import buchhaltung as bh
 from . import bwa
+from . import festschreibung as fs
 from . import opos
 from . import ustva
 from .auslesen import BILD_ENDUNGEN, rechnung_auslesen, text_aus_datei
@@ -397,7 +398,8 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
         from urllib.parse import urlencode
         q = urlencode({k: v for k, v in dict(konto=konto, von=von, bis=bis).items() if v})
         return seite(request, "journal.html", buchungen=buchungen, aktiv="journal", konto=konto, von=von, bis=bis,
-                     summe=summe, konten=bh.gebuchte_konten(con), csv_q=q, gefiltert=bool(q))
+                     summe=summe, konten=bh.gebuchte_konten(con), csv_q=q, gefiltert=bool(q),
+                     fest_bis=fs.festgeschrieben_bis(con), fest_bis_name=fs.monat_name(fs.festgeschrieben_bis(con)))
 
     @app.post("/journal/{nr}/stornieren")
     def journal_stornieren(request: Request, nr: int):
@@ -407,8 +409,36 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
         except bh.Fehler as e:
             con.rollback()
             return weiter("/journal", fehler=str(e))
-        return weiter("/journal", meldung=f"Buchung {nr} storniert (Gegenbuchung Nr. {neu}). "
+        spaeter = con.execute("SELECT MIN(datum) <> MAX(datum) FROM buchungen WHERE buchungsnr IN (?,?)",
+                              (nr, neu)).fetchone()[0]
+        hinweis = (" Weil der Monat festgeschrieben ist, steht das Storno mit heutigem Datum im laufenden Monat."
+                   if spaeter else "")
+        return weiter("/journal", meldung=f"Buchung {nr} storniert (Gegenbuchung Nr. {neu}).{hinweis} "
                       "Der Beleg liegt wieder unter „Prüfen & freigeben“: korrigieren und neu freigeben oder ablehnen.")
+
+    # ---------- Festschreibung ----------
+    @app.get("/festschreibung", response_class=HTMLResponse)
+    def festschreibung(request: Request, monat: str = ""):
+        monate = fs.moegliche_monate(con)
+        if monat not in monate:
+            monat = monate[0] if monate else ""
+        return seite(request, "festschreibung.html", aktiv="festschreibung", monate=monate, monat=monat,
+                     vorschau=fs.vorschau(con, monat) if monat else None, protokoll=fs.protokoll(con),
+                     bis=fs.festgeschrieben_bis(con), monat_name=fs.monat_name)
+
+    @app.post("/festschreibung")
+    def festschreibung_ausfuehren(monat: str = Form(""), bestaetigt: str = Form("")):
+        if not bestaetigt:
+            return weiter("/festschreibung", monat=monat,
+                          fehler="Bitte bestätigen, dass die Festschreibung nicht rückgängig gemacht werden kann.")
+        try:
+            erg = fs.festschreiben(con, monat)
+            con.commit()
+        except bh.Fehler as e:
+            con.rollback()
+            return weiter("/festschreibung", monat=monat, fehler=str(e))
+        return weiter("/festschreibung", meldung=f"Festgeschrieben bis einschließlich {fs.monat_name(erg['monat'])}. "
+                      "Buchungen bis dahin können nicht mehr geändert oder gelöscht werden.")
 
     @app.get("/journal.csv")
     def journal_csv(konto: str = "", von: str = "", bis: str = "", zeitraum: str = ""):

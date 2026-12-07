@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titel %}Festschreibung · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Festschreibung</h1>
+<p class="unter">Ist ein Monat fertig gebucht, schreibst du ihn fest. Danach lassen sich seine Buchungen weder ändern noch löschen,
+und es kann nichts mehr hineingebucht werden. Fehler korrigierst du dann per Storno, das im laufenden Monat landet.</p>
+
+<div class="raster">
+  <div class="karte">
+    <div class="etikett">Festgeschrieben bis einschließlich</div>
+    <div class="zahl">{{ monat_name(bis) if bis else 'noch nichts' }}</div>
+    <div class="etikett">{% if bis %}Bis hierhin ist das Journal gesperrt.{% else %}Alle Monate sind noch offen.{% endif %}</div>
+  </div>
+</div>
+
+<div class="karte" style="margin-bottom:24px">
+  <h2 style="margin-top:0">Monat festschreiben</h2>
+  {% if not monate %}
+    <p class="leise">Gerade gibt es keinen Monat zum Festschreiben. Festschreiben geht immer erst, wenn ein Monat vorbei ist.</p>
+  {% else %}
+  <form method="get" action="/festschreibung" class="keindruck" style="margin-bottom:14px">
+    <label for="monat">Festschreiben bis einschließlich</label>
+    <select id="monat" name="monat" onchange="this.form.submit()">
+      {% for m in monate %}<option value="{{ m }}" {{ 'selected' if m == monat }}>{{ monat_name(m) }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit">Anzeigen</button></noscript>
+  </form>
+
+  {% if vorschau.offen %}
+    <div class="hinweis gross">Bis {{ vorschau.name }} warten noch {{ vorschau.offen | length }} Beleg(e) unter
+      <a href="/pruefen">Prüfen &amp; freigeben</a>. Bitte erst freigeben oder ablehnen, dann festschreiben.</div>
+    <table>
+      <tr><th>Belegdatum</th><th>Beleg</th><th>Partner</th><th class="zahl-z">Betrag</th></tr>
+      {% for o in vorschau.offen %}
+      <tr><td>{{ o.datum | datum }}</td><td>{{ o.belegnr }}</td><td>{{ o.partner }}</td><td class="zahl-z">{{ o.brutto_cent | euro }}</td></tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>Es werden <strong>{{ vorschau.buchungen }} Buchung(en)</strong>{% if bis %} nach {{ monat_name(bis) }}{% endif %}
+      bis einschließlich <strong>{{ vorschau.name }}</strong> festgeschrieben.</p>
+    <form method="post" action="/festschreibung"
+          onsubmit="return confirm('{{ vorschau.name }} wirklich festschreiben? Das kann nicht rückgängig gemacht werden.')">
+      <input type="hidden" name="monat" value="{{ monat }}">
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:normal;margin-bottom:12px">
+        <input type="checkbox" name="bestaetigt" value="1">
+        <span>Ich habe verstanden: Die Festschreibung ist endgültig und kann nicht zurückgenommen werden.</span>
+      </label>
+      <button type="submit" class="primaer">Bis {{ vorschau.name }} festschreiben</button>
+    </form>
+  {% endif %}
+  {% endif %}
+</div>
+
+<h2>Protokoll</h2>
+{% if not protokoll %}
+  <div class="karte leer">Noch keine Festschreibung.</div>
+{% else %}
+<div class="karte tabelle-scroll">
+<table>
+  <tr><th>Bis einschließlich</th><th>Festgeschrieben am</th><th class="zahl-z">Buchungszeilen</th><th>Kontrolle</th></tr>
+  {% for p in protokoll %}
+  <tr>
+    <td>{{ p.name }}</td>
+    <td>{{ p.zeitpunkt[:10] | datum }} {{ p.zeitpunkt[11:16] }}</td>
+    <td class="zahl-z">{{ p.anzahl }}</td>
+    <td>{% if p.unveraendert %}<span class="marke gruen" title="Prüfsumme {{ p.pruefsumme[:16] }}…">unverändert</span>
+        {% else %}<span class="marke rot">Daten wurden außerhalb des Programms verändert!</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+<p class="leise" style="font-size:13px">Bei jeder Festschreibung wird eine Prüfsumme über alle festgeschriebenen Buchungen gespeichert.
+„Unverändert“ heißt: Die Buchungen sind noch genau so wie beim Festschreiben.</p>
+{% endif %}
+{% endblock %}
