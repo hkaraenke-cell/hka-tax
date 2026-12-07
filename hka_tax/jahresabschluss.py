@@ -31,7 +31,17 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Callable, Iterable
 
-from .skr04 import konto_name
+from .skr04 import konto_name as _skr04_name
+
+
+def konto_name(nr: str) -> str:
+    """Kontoname; kennt auch Zusatzkonten der Kategorie Steuerrecht, falls vorhanden.
+    (Bewusst kein Import von steuerrecht/db auf Modulebene, sonst Zirkelimport.)"""
+    try:
+        from .steuerrecht import konto_name as name  # type: ignore
+        return name(nr)
+    except ImportError:
+        return _skr04_name(nr)
 
 RECHNUNGSLEGUNGEN = {
     "handelsrecht": "Handelsrecht",
