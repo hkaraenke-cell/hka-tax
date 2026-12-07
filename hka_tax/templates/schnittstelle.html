@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block titel %}Schnittstelle · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Schnittstelle</h1>
+<p class="unter">Vorbereitet für spätere Anbindungen, zum Beispiel Langdock: Belege einreichen, fertige Buchungssätze lesen und das Programm bedienen. Solange sie ausgeschaltet ist, gibt das Programm über diesen Weg nichts heraus. Auch eingeschaltet ist sie nur auf diesem Rechner erreichbar.</p>
+
+<div class="raster einst-raster">
+<form class="formular karte" method="post" action="/schnittstelle" autocomplete="off">
+  <div class="breit">
+    <label>Status</label>
+    {% if s.aktiv %}
+    <div class="ki-status an">Schnittstelle ist an · nur auf diesem Rechner erreichbar</div>
+    {% else %}
+    <div class="ki-status">Schnittstelle ist aus · keine Verbindung möglich</div>
+    {% endif %}
+  </div>
+
+  <div class="breit schalter">
+    <label><input type="checkbox" name="aktiv" value="1" {{ 'checked' if s.aktiv }}> Schnittstelle einschalten</label>
+  </div>
+
+  <div class="breit schalter">
+    <label>Was darf ein angebundenes Programm?</label>
+    {% for r, text in RECHTE.items() %}
+    <label><input type="checkbox" name="recht_{{ r }}" value="1" {{ 'checked' if s.darf(r) }}> {{ text }}</label>
+    {% endfor %}
+    <div class="kontoname">Empfehlung: Freigeben aus lassen. Dann bereitet z. B. Langdock nur vor, und du gibst unter „Prüfen &amp; freigeben“ frei.</div>
+  </div>
+
+  <div class="breit aktionen" style="margin:4px 0 0">
+    <button class="primaer" type="submit" name="aktion" value="speichern">Speichern</button>
+    {% if s.schluessel %}<button class="knopf" type="submit" name="aktion" value="neuer_schluessel">Neuen Zugangsschlüssel erzeugen</button>{% endif %}
+  </div>
+</form>
+
+<div>
+  <div class="karte">
+    <h2>Zugangsdaten</h2>
+    {% if s.schluessel %}
+    <label for="adresse">Adresse</label>
+    <input id="adresse" value="{{ adresse }}" readonly onclick="this.select()">
+    <label for="schluessel" style="margin-top:10px">Zugangsschlüssel</label>
+    <input id="schluessel" value="{{ s.schluessel }}" readonly onclick="this.select()" spellcheck="false">
+    <div class="kontoname">Gehört nur in das Programm, das du anbindest, nicht in einen Chat. Im Zweifel links einen neuen erzeugen.</div>
+    <p class="kontoname">Beschreibung für die Einrichtung (OpenAPI): <code>{{ adresse }}/openapi.json</code></p>
+    {% else %}
+    <p class="kontoname">Der Zugangsschlüssel wird beim ersten Einschalten erzeugt.</p>
+    {% endif %}
+  </div>
+
+  <div class="karte" style="margin-top:16px">
+    <h2>Was noch fehlt für Langdock</h2>
+    <ul class="schritte">
+      <li>Langdock läuft in der Cloud und erreicht diesen Rechner nicht direkt. Dafür braucht es später einen gesicherten Tunnel oder einen eigenen Server. Das bauen wir erst, wenn du die Anbindung willst.</li>
+      <li>Dann in Langdock eine eigene Integration anlegen, mit Adresse, Zugangsschlüssel und der OpenAPI-Beschreibung oben.</li>
+      <li>Alles, was eingereicht wird, landet wie gewohnt unter „Prüfen &amp; freigeben“.</li>
+    </ul>
+  </div>
+</div>
+</div>
+
+<div class="karte">
+  <h2>Protokoll</h2>
+  {% if protokoll %}
+  <table class="tabelle">
+    <thead><tr><th>Zeit</th><th>Anfrage</th><th>Ergebnis</th></tr></thead>
+    <tbody>
+    {% for p in protokoll %}
+    <tr><td>{{ p.zeit }}</td><td><code>{{ p.methode }} {{ p.pfad }}</code></td>
+        <td>{{ 'ok' if p.status < 300 else ('abgelehnt (' ~ p.status ~ ')' if p.status in (401, 403, 503) else 'Fehler (' ~ p.status ~ ')') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="kontoname">Noch keine Anfragen über die Schnittstelle.</p>
+  {% endif %}
+</div>
+{% endblock %}
