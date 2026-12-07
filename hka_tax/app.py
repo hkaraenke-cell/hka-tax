@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from . import bank
 from . import buchhaltung as bh
 from . import bwa
+from . import jahresabschluss as ja
 from . import opos
 from . import ustva
 from .auslesen import BILD_ENDUNGEN, rechnung_auslesen, text_aus_datei
@@ -427,6 +428,32 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
         return seite(request, "ustva.html", va=ustva.berechnen(con, zr), zr=zr, aktiv="ustva",
                      jahre=list(range(heute.year - 3, heute.year + 1)), MONATE=ustva.MONATE,
                      QUARTALE=ustva.QUARTALE, **({"fehler": fehler} if fehler else {}))
+
+    # ---------- Jahresabschluss ----------
+    def abschluss_seite(request: Request, ansicht: str, monat: str, rl: str):
+        monate = ja.stichtage(con)
+        if monat not in monate:
+            monat = monate[0]
+        if rl not in ja.RECHNUNGSLEGUNGEN:
+            rl = "handelsrecht"
+        a = ja.berechnen(con, monat, rl)
+        from urllib.parse import urlencode
+        return seite(request, "jahresabschluss.html", a=a, ansicht=ansicht, aktiv=ansicht, monat=monat,
+                     monate=monate, monat_name=ja.monat_name, RECHNUNGSLEGUNGEN=ja.RECHNUNGSLEGUNGEN,
+                     q=urlencode(dict(monat=monat, rl=rl)),
+                     ueberleitung=ja.ueberleitung(con, monat) if rl == "steuerrecht" else None)
+
+    @app.get("/jahresabschluss/bilanz", response_class=HTMLResponse)
+    def bilanz_seite(request: Request, monat: str = "", rl: str = "handelsrecht"):
+        return abschluss_seite(request, "bilanz", monat, rl)
+
+    @app.get("/jahresabschluss/guv", response_class=HTMLResponse)
+    def guv_seite(request: Request, monat: str = "", rl: str = "handelsrecht"):
+        return abschluss_seite(request, "guv", monat, rl)
+
+    @app.get("/jahresabschluss")
+    def jahresabschluss_start():
+        return RedirectResponse("/jahresabschluss/bilanz", status_code=303)
 
     # ---------- Einstellungen (KI) ----------
     @app.get("/einstellungen", response_class=HTMLResponse)
