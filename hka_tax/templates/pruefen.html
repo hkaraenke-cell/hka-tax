@@ -37,6 +37,11 @@ Freigegebene Buchungen stehen fest im Journal.</p>
         {% if not v.aus_bank %}{{ {'offen': 'offen', 'bank': 'per Bank bezahlt', 'kasse': 'bar bezahlt'}[v.zahlungsart] }}{% else %}{{ 'Abgang' if v.art == 'eingang' else 'Eingang' }}{% endif %}
       </div>
       {% if v.beschreibung %}<div class="meta">{{ v.beschreibung }}</div>{% endif %}
+      {% if v.belegtyp and v.belegtyp != 'rechnung' or v.ust_idnr or (v.waehrung and v.waehrung != 'EUR') %}<div class="meta">
+        {% if v.belegtyp and v.belegtyp != 'rechnung' %}<span class="marke">{{ {'korrektur': 'Gutschrift / Korrektur', 'anzahlung': 'Anzahlung', 'schluss': 'Schlussrechnung'}[v.belegtyp] }}</span>{% endif %}
+        {% if v.ust_idnr %}<span class="marke">USt-IdNr. {{ v.ust_idnr }}</span>{% endif %}
+        {% if v.waehrung and v.waehrung != 'EUR' %}<span class="marke">{{ (v.betrag_fw_cent | euro).replace(' €', '') }} {{ v.waehrung }} · Kurs {{ v.kurs }}</span>{% endif %}
+      </div>{% endif %}
       {% if v.aus_bank %}<div class="meta"><span class="marke">Kontoauszug</span>{% if v.ausgleich_nr %} <span class="marke gruen">gleicht Rechnung {{ v.ausgleich_nr }} vom {{ v.ausgleich_datum | datum }} aus</span>{% endif %}</div>{% endif %}
       <div class="betrag">{{ v.brutto_cent | euro }}</div>
       <div class="meta">
@@ -85,7 +90,7 @@ Freigegebene Buchungen stehen fest im Journal.</p>
         <tr><th>Konto</th><th class="zahl-z">Soll</th><th class="zahl-z">Haben</th></tr>
         {% for z in v.zeilen %}
         <tr>
-          <td>{{ z.konto }} <span class="etikett">{{ konto_name(z.konto) }}</span></td>
+          <td>{{ z.konto }} <span class="etikett">{{ konto_name(z.konto) }}</span>{% if z.kz %} <span class="kz" title="Kennzahl in der Umsatzsteuervoranmeldung">Kz {{ z.kz }}</span>{% endif %}</td>
           <td class="zahl-z">{{ z.soll_cent | euro if z.soll_cent }}</td>
           <td class="zahl-z">{{ z.haben_cent | euro if z.haben_cent }}</td>
         </tr>
