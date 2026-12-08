@@ -18,36 +18,96 @@
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; }
 a { color: var(--akzent); }
 
+/* ---------- Kopfzeile und Seitenleiste ---------- */
+:root { --leiste: 250px; --kopf: 58px; }
 header.kopf {
-  background: var(--karte); border-bottom: 1px solid var(--linie);
-  display: flex; align-items: center; gap: 28px; padding: 0 24px; height: 58px;
+  position: sticky; top: 0; z-index: 21; background: var(--karte); border-bottom: 1px solid var(--linie);
+  display: flex; align-items: center; gap: 18px; padding: 0 24px; height: var(--kopf);
 }
-.logo { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; color: var(--text); text-decoration: none; }
+.logo { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; color: var(--text); text-decoration: none; width: calc(var(--leiste) - 42px); flex: none; }
 .logo span { color: var(--akzent); }
 .menue-knopf {
-  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  position: relative; display: none; align-items: center; justify-content: center;
   width: 40px; height: 40px; padding: 0; margin-left: -8px; border: 0; background: transparent; color: var(--text);
 }
 .menue-knopf:hover, .menue-knopf[aria-expanded="true"] { background: var(--bg); }
 .menue-knopf .punkt { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--akzent); border: 2px solid var(--karte); }
-.wo { font-weight: 500; margin-left: auto; color: var(--text); font-size: 14px; }
-.menue {
-  position: fixed; z-index: 20; top: 0; left: 0; bottom: 0; width: 290px; max-width: 86vw; overflow-y: auto;
-  background: var(--karte); border-right: 1px solid var(--linie); padding: 70px 14px 24px;
-  box-shadow: 0 10px 30px rgba(20, 30, 40, .12);
+form.suche { margin: 0; flex: 0 1 320px; }
+form.suche input { background: var(--bg); padding: 7px 11px; font-size: 14px; }
+form.zeitraum { display: flex; align-items: center; gap: 8px; margin: 0 0 0 auto; }
+form.zeitraum label { margin: 0; font-weight: 500; color: var(--leise); font-size: 13px; }
+form.zeitraum select { width: auto; padding: 6px 10px; font-weight: 600; }
+.beleg-knopf { white-space: nowrap; }
+.wo { color: var(--leise); font-size: 13px; margin-bottom: 6px; }
+
+.leiste {
+  position: fixed; z-index: 20; top: var(--kopf); left: 0; bottom: 0; width: var(--leiste); overflow-y: auto;
+  background: var(--karte); border-right: 1px solid var(--linie); padding: 14px 12px 12px;
+  display: flex; flex-direction: column;
 }
-.menue[hidden], .menue-schleier[hidden] { display: none; }
+.leiste a.eintrag {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; text-decoration: none; color: var(--text);
+  padding: 7px 12px; border-radius: 8px; font-weight: 500; font-size: 14px;
+}
+.leiste a.eintrag:hover { background: var(--bg); }
+.leiste a.eintrag.aktiv { background: var(--akzent-hell); color: var(--akzent); }
+details.gruppe { margin: 6px 0 0; }
+details.gruppe summary {
+  list-style: none; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--leise); font-weight: 600;
+  padding: 10px 12px 6px; border-radius: 6px;
+}
+details.gruppe summary::-webkit-details-marker { display: none; }
+details.gruppe summary::after { content: "▸"; font-size: 11px; }
+details.gruppe[open] summary::after { content: "▾"; }
+details.gruppe summary:hover { color: var(--text); }
+.leiste-unten { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--linie); }
+.leiste-unten a.eintrag { color: var(--leise); }
+.menue-schleier[hidden] { display: none; }
 .menue-schleier { position: fixed; inset: 0; z-index: 19; background: rgba(20, 30, 40, .25); }
-header.kopf { position: relative; z-index: 21; }
-.menue-gruppe { margin-bottom: 18px; }
-.menue-titel { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--leise); font-weight: 600; padding: 0 12px 6px; }
-.menue a { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: var(--text); padding: 9px 12px; border-radius: 8px; font-weight: 500; }
-.menue a:hover { background: var(--bg); }
-.menue a.aktiv { background: var(--akzent-hell); color: var(--akzent); }
 .badge {
   display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px;
   background: var(--akzent); color: #fff; font-size: 12px; text-align: center; line-height: 20px;
 }
+.badge.warn { background: var(--warn); }
+body.mit-leiste main { margin-left: var(--leiste); }
+@media (max-width: 1000px) {
+  .menue-knopf { display: inline-flex; }
+  .logo { width: auto; }
+  .leiste { transform: translateX(-100%); transition: transform .15s; box-shadow: 0 10px 30px rgba(20, 30, 40, .12); }
+  .leiste.offen { transform: none; }
+  body.mit-leiste main { margin-left: auto; }
+  form.zeitraum label { display: none; }
+}
+@media (max-width: 700px) {
+  header.kopf form.suche, header.kopf .beleg-knopf { display: none; }
+  header.kopf { gap: 10px; padding: 0 12px; }
+}
+
+/* Monats-Checkliste auf der Übersicht */
+.ablauf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.ablauf .schritt { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--radius); padding: 14px 16px; }
+.ablauf .schritt .etikett { font-weight: 600; }
+.ablauf .schritt .wert { font-size: 21px; font-weight: 650; margin: 4px 0 6px; }
+.ablauf .schritt a { font-size: 13px; }
+.ablauf .schritt .zusatz { font-size: 12px; color: var(--leise); margin-top: 4px; }
+.ablauf .schritt.offen { border-color: #f0d6a8; }
+.ablauf .schritt.offen .wert { color: var(--warn); }
+.ablauf .schritt.ok { border-color: #bfe0d5; }
+.ablauf .schritt.ok .wert { color: var(--akzent); }
+.ablauf .schritt.ok .wert::before { content: "✓ "; }
+.ablauf .schritt.gesperrt .wert { color: var(--leise); }
+.uebersicht-zwei { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; align-items: start; }
+.faellig .zeile { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--linie); font-size: 14px; }
+.faellig .zeile:last-child { border-bottom: 0; }
+.faellig .zeile a { color: var(--text); text-decoration: none; }
+.faellig .zeile a:hover { text-decoration: underline; }
+.faellig .zeile.dringend .wann { color: var(--rot); font-weight: 600; }
+@media (max-width: 1100px) { .ablauf { grid-template-columns: 1fr 1fr; } .uebersicht-zwei { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .ablauf { grid-template-columns: 1fr; } }
+
+/* Suche */
+.suche-treffer h2 { margin-top: 8px; }
 
 main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
 h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.01em; }
@@ -151,8 +211,6 @@ input.auto, select.auto { background: var(--akzent-hell); border-color: #b9dccf;
   .belegvorschau { position: static; }
   .belegvorschau iframe { height: 60vh; }
   .hochladen .ablage { padding: 40px 16px; }
-  header.kopf { padding: 0 16px; gap: 12px; }
-  .wo .leise { display: none; }
   main { padding: 20px 16px 48px; }
   form.formular { grid-template-columns: 1fr; }
   .vorschlag { grid-template-columns: 24px 1fr; }
@@ -185,8 +243,8 @@ details { margin-top: 14px; }
 details summary { cursor: pointer; font-weight: 600; }
 .ausblick { margin: 8px 0 16px; border-style: dashed; }
 @media print {
-  header.kopf, .keindruck { display: none !important; }
-  main { padding: 0; }
+  header.kopf, .leiste, .keindruck { display: none !important; }
+  main, body.mit-leiste main { padding: 0; margin: 0; }
   .karte { border: 0; padding: 8px 0; }
 }
 
@@ -257,3 +315,72 @@ tr.treffer td { background: var(--akzent-hell); }
 a.kontolink { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--leise); }
 a.kontolink:hover { color: var(--akzent); }
 @media (max-width: 820px) { .journal-filter { grid-template-columns: 1fr 1fr; } .journal-filter > div:first-child { grid-column: 1 / -1; } }
+tr.storniert td { color: var(--leise); }
+tr.storniert td .marke { color: inherit; }
+tr.storniert td .marke.rot { color: var(--rot); }
+td.zahl-z .erklaerung { display: block; font-size: 12px; font-weight: 400; color: var(--leise); }
+
+/* Jahresabschluss */
+.bilanz-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.bilanz-raster h2 { margin-top: 0; }
+table.abschluss { min-width: 0; width: 100%; }
+table.abschluss tr.gruppe td { font-weight: 650; padding-top: 14px; border-bottom: 1px solid var(--linie); }
+table.abschluss tr.posten td:first-child { padding-left: 18px; }
+table.abschluss details.konten-auf { margin: 0; }
+table.abschluss details.konten-auf summary { font-weight: 400; }
+table.konten-liste { margin: 6px 0 2px; font-size: 13px; }
+table.konten-liste td { padding: 3px 8px; color: var(--leise); border: 0; }
+.ansicht-wahl { align-self: end; }
+.ansicht-wahl .knopf { text-decoration: none; }
+@media (max-width: 820px) { .bilanz-raster { grid-template-columns: 1fr; } }
+
+/* Steuerrecht */
+.steuer-kopf { display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap; }
+.jahr-wahl { display: flex; gap: 8px; align-items: center; }
+.jahr-wahl label { margin: 0; }
+.jahr-wahl select { width: auto; }
+.steuer-raster { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+.steuer-raster form.formular { max-width: none; }
+.steuer-vorschlag-hinweis { border-color: #f0c48a; background: var(--warn-hell); margin-bottom: 16px; }
+.steuer-vorschlag-hinweis ul { margin: 8px 0 0; padding-left: 20px; }
+.steuer-vorschlag-hinweis li { margin-bottom: 6px; }
+table.ueberleitung td { padding: 8px 6px; }
+table.ueberleitung .erklaerung, table.steuer .erklaerung, table.mini .erklaerung { display: block; font-size: 12px; color: var(--leise); }
+table.ueberleitung tr.zwischen td { font-weight: 650; background: var(--bg); }
+table.ueberleitung tr.detail td { font-size: 13px; color: var(--leise); padding-left: 22px; }
+table.ueberleitung tr.ergebnis td { font-weight: 700; font-size: 17px; border-top: 2px solid var(--text); border-bottom: 0; }
+td.minus { color: var(--rot); }
+table.steuer { min-width: 760px; }
+table.steuer td { vertical-align: top; }
+table.steuer .marke { margin-top: 0; }
+table.steuer tr.storniert td { color: var(--leise); text-decoration: line-through; }
+table.steuer tr.storniert td.aktionen-zelle, table.steuer tr.storniert .herkunft { text-decoration: none; }
+.herkunft { display: inline-block; font-size: 11px; color: var(--leise); margin-top: 3px; }
+.aktionen-zelle { white-space: nowrap; width: 1%; }
+.knopf.klein-k { padding: 5px 10px; font-size: 13px; }
+.entwuerfe { border-color: #b9dccf; margin-bottom: 16px; }
+.karte h2 { margin-bottom: 12px; }
+ul.beispiele { padding-left: 18px; margin: 0 0 10px; font-size: 14px; }
+ul.beispiele li { margin-bottom: 6px; }
+[hidden] { display: none !important; }
+.chat-raster { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.chat { display: flex; flex-direction: column; }
+.chat-verlauf { max-height: 60vh; min-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+.chat-leer { color: var(--leise); font-size: 14px; }
+.chat-leer ul { padding-left: 18px; }
+.blase { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; font-size: 14px; }
+.blase.du { align-self: flex-end; background: var(--akzent); color: #fff; border-bottom-right-radius: 4px; }
+.blase.ki { align-self: flex-start; background: var(--bg); border: 1px solid var(--linie); border-bottom-left-radius: 4px; }
+.chat-eingabe textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 8px; resize: vertical; }
+.ki-aus { background: var(--warn-hell); border-color: #f0c48a; color: var(--warn); margin-bottom: 16px; }
+@media (max-width: 820px) { .steuer-raster, .chat-raster { grid-template-columns: 1fr; } }
+table.steuer td:first-child, table.steuer td:nth-child(2) { white-space: nowrap; }
+table.steuer .herkunft { display: block; }
+
+/* Umsatzsteuer: Sonderfälle im Belegformular, Einstellungen, ZM */
+details.ust-sonderfaelle { border: 1px solid var(--linie); border-radius: 8px; padding: 10px 14px; }
+details.ust-sonderfaelle summary { cursor: pointer; font-weight: 600; }
+.formular-innen { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 12px; }
+@media (max-width: 700px) { .formular-innen { grid-template-columns: 1fr; } }
+form.ust-einst { display: grid; gap: 18px; max-width: 760px; }
+form.ust-einst .feld-hilfe { color: var(--leise); font-size: .88em; margin-top: 4px; }

@@ -1,0 +1,7 @@
+<form class="jahr-wahl keindruck" method="get" action="{{ jahr_ziel }}">
+  <label for="jahr">Wirtschaftsjahr</label>
+  <select id="jahr" name="jahr" onchange="this.form.submit()">
+    {% for j in jahre %}<option value="{{ j }}" {{ 'selected' if j == jahr }}>{{ j }}</option>{% endfor %}
+  </select>
+  <noscript><button type="submit" class="klein">Anzeigen</button></noscript>
+</form>

@@ -49,7 +49,10 @@ def test_bankzahlung_gleicht_aus(tmp_path):
     assert "Zahlung gefunden" in s  # Ausgleich vorgeschlagen, noch nicht freigegeben
     ids = re.findall(r'name="auswahl" value="(\d+)"', c.get("/pruefen").text)
     c.post("/pruefen", data={"auswahl": ids})
-    assert "Alles bezahlt" in c.get("/opos").text  # AR-1001 ausgeglichen
+    s = c.get("/opos").text
+    assert "AR-1001" not in s and "AR-1002" not in s and "AR-1003" not in s
+    assert "AR-1004" in s and "2.760,00 €" in s and "von 4.760,00 €" in s  # Rest nach Teilzahlung
+    assert "PL-552" not in c.get("/opos?liste=kreditoren").text  # mit Skonto ausgeglichen
     assert "4711" not in c.get("/opos?liste=kreditoren").text
     assert 'href="/opos"' in c.get("/").text  # im Menü
 
@@ -64,7 +67,7 @@ def test_fehlende_belege(tmp_path):
            files={"datei": ("auszug.csv", c.get("/bank/beispiel.csv").content, "text/csv")})
     s = c.get("/").text
     n = int(re.search(r"(\d+) Bankbuchung", s).group(1))
-    assert n == 7  # Beispielbelege haben keine Dateien
+    assert n == 11  # Beispielbelege haben keine Dateien; Sammelzahlung zählt je Rechnung
     ziele = re.findall(r'action="/belege/(\d+)/datei"', s)
     r = c.post(f"/belege/{ziele[0]}/datei", files={"datei": ("rechnung.pdf", b"%PDF-1.4 test", "application/pdf")})
     assert r.status_code == 200 and "Beleg angehängt" in r.text

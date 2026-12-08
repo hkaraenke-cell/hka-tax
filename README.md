@@ -42,6 +42,27 @@ Für eine leere Testdatenbank: `HKA_TAX_DB=daten/test.db python -m hka_tax`.
 - **Journal**: festgeschriebene Buchungen, CSV-Export.
 - **Übersicht**: offene Vorschläge, gebuchte Vor- und Umsatzsteuer, vorläufige Zahllast.
 
+## Schnittstelle für spätere Anbindungen (z. B. Langdock)
+
+Unter **Allgemein › Schnittstelle**. Standardmäßig **aus**: Dann gibt das Programm über diesen Weg nichts heraus.
+Eingeschaltet ist sie nur auf diesem Rechner erreichbar (`http://127.0.0.1:8000/api/v1`). Für Langdock in der Cloud braucht es später zusätzlich einen gesicherten Tunnel oder Server; das ist bewusst noch nicht eingebaut.
+
+- Anmeldung mit Zugangsschlüssel (`Authorization: Bearer hka_…`), gespeichert in `daten/schnittstelle.json`.
+- Rechte einzeln schaltbar: Belege einreichen, Daten lesen, Vorschläge bearbeiten/ablehnen, Vorschläge freigeben (standardmäßig aus).
+- Jede Anfrage steht im Protokoll auf der Seite.
+- Beschreibung im OpenAPI-Format: `/api/v1/openapi.json` (zum Einrichten einer Integration).
+
+| Anfrage | Zweck |
+|---|---|
+| `GET /status` | Verbindung prüfen |
+| `POST /belege/datei` | Beleg (PDF/Foto) einreichen, wird wie beim Upload ausgelesen |
+| `POST /belege` | Beleg aus Daten anlegen (JSON), optional mit hochgeladener Datei |
+| `GET /vorschlaege` | offene Buchungsvorschläge |
+| `PATCH /vorschlaege/{id}` | Konten, Steuerschlüssel, Text ändern |
+| `POST /vorschlaege/{id}/ablehnen` · `/freigeben` | ablehnen bzw. ins Journal schreiben |
+| `GET /buchungen` | Journal (Filter konto, von, bis) |
+| `GET /ustva` · `/bwa` · `/offene-posten` · `/konten` | Auswertungen |
+
 ## KI-Auslesen mit Claude (optional)
 
 Unter **Allgemein › Einstellungen** einen API-Schlüssel von Anthropic eintragen. Dann:
@@ -68,6 +89,18 @@ Menü-Gruppe **Lohn**:
 
 Rechenwerte 2026: Lohnsteuer nach dem amtlichen Programmablaufplan 2026 (`hka_tax/lohnsteuer.py`), Beitragsbemessungsgrenzen KV/PV 5.812,50 € und RV/ALV 8.450 € im Monat, Insolvenzgeldumlage 0,15 %, Minijob-Grenze 603 €, Übergangsbereich bis 2.000 €.
 Annahmen und Grenzen stehen oben in `hka_tax/lohn.py` (u. a. keine Einmalzahlungen, Sachbezüge, Teilmonate). Elektronische Meldungen (DEÜV, Beitragsnachweise, Lohnsteuer-Anmeldung über ELSTER) gibt es noch nicht.
+## Steuerrecht (Menü-Gruppe „Steuerrecht“)
+
+Eigenes kleines Journal für alles, was steuerlich von der Buchhaltung abweicht. Die Buchhaltung selbst bleibt unverändert.
+
+- **Steuerbuchung erfassen**: entweder als *Hinzurechnung/Kürzung* außerhalb der Bilanz (z. B. Bußgelder, 30 % Bewirtung, Körperschaftsteuer, Investitionsabzugsbetrag) oder als *Buchungssatz Steuerbilanz* (Soll an Haben, z. B. abweichende Abschreibung, steuerlich nicht zulässige Rückstellung).
+- **Aus der Buchhaltung übernehmen**: das Programm erkennt Bewirtung (6640: 30 %, 6644), nicht abziehbare Geschenke (6620) und Ertragsteuern (7600–7699) und schlägt die Hinzurechnung vor. Kommen später Buchungen dazu, wird nur die Differenz vorgeschlagen.
+- **Entwurf → Buchen**: Entwürfe sind änderbar und löschbar. Gebuchtes wird nicht mehr geändert oder gelöscht, nur storniert (Gegenbuchung).
+- **Überleitung**: Ergebnis laut Buchhaltung ± Steuerbilanz-Abweichungen = Steuerbilanzergebnis, + Hinzurechnungen − Kürzungen = vorläufiges zu versteuerndes Einkommen. CSV-Export.
+- **Steuer-Chat** (vorerst ausgeschaltet, nur vorbereitet: `CHAT_AKTIV` in `hka_tax/steuerrecht.py`; braucht eingeschaltet zusätzlich den KI-Schlüssel): Problem beschreiben, die KI legt passende Einträge als Entwurf an oder korrigiert bestehende (bei gebuchten: Storno-Entwurf + neuer Entwurf). Gebucht wird erst mit deinem Klick. Übertragen werden die Kontensalden des Jahres und das Steuer-Journal.
+- Für den Jahresabschluss (Sicht Steuerbilanz) liefert `steuerrecht.steuerbilanz_abweichungen()` die gebuchten Steuerbilanz-Buchungssätze.
+
+Annahmen: Wirtschaftsjahr = Kalenderjahr; Verlustvortrag, Spendenhöchstbeträge und gewerbesteuerliche Hinzurechnungen rechnet das Programm nicht. Zusatzkonten in `hka_tax/steuerrecht.py` (ZUSATZKONTEN) bitte mit der Steuerberatung abgleichen.
 
 ## Fotos und eingescannte PDFs (optional)
 

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titel %}Einstellungen Umsatzsteuer · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Einstellungen zur Umsatzsteuer</h1>
+<p class="unter">Diese Angaben stehen in deinem Bescheid bzw. hat das Finanzamt dir mitgeteilt. Sie steuern die Voranmeldung und die Zusammenfassende Meldung. <a href="/ustva">Zurück zur Voranmeldung</a></p>
+
+<form class="karte ust-einst" method="post" action="/ustva/einstellungen">
+  <div>
+    <label>Voranmeldungszeitraum</label>
+    <div class="umschalter">
+      <label><input type="radio" name="zeitraum" value="monat" {{ 'checked' if einst.zeitraum == 'monat' }}> monatlich</label>
+      <label><input type="radio" name="zeitraum" value="quartal" {{ 'checked' if einst.zeitraum == 'quartal' }}> quartalsweise</label>
+    </div>
+    <div class="feld-hilfe">Neu gegründete GmbHs geben im Gründungsjahr und im Folgejahr meist monatlich ab.</div>
+  </div>
+
+  <div>
+    <label><input type="checkbox" name="dauerfrist" value="1" {{ 'checked' if einst.dauerfrist }}> Dauerfristverlängerung</label>
+    <div class="feld-hilfe">Abgabe und Zahlung jeweils einen Monat später (z. B. Januar bis 10. März statt 10. Februar). Monatszahler müssen dafür jedes Jahr bis 10. Februar eine Sondervorauszahlung anmelden.</div>
+  </div>
+
+  <div>
+    <label for="svz_jahr">Sondervorauszahlung (Kz 39, nur Monatszahler mit Dauerfristverlängerung)</label>
+    <div class="formular-innen" style="margin-top:4px">
+      <select id="svz_jahr" name="svz_jahr" onchange="location.href='/ustva/einstellungen?svz_jahr='+this.value">
+        {% for j in jahre %}<option {{ 'selected' if j == svz_jahr }}>{{ j }}</option>{% endfor %}
+      </select>
+      <input name="svz_betrag" inputmode="decimal" value="{{ (einst.svz.get(svz_jahr, 0) | euro).replace(' €', '') if einst.svz.get(svz_jahr) }}" placeholder="z. B. 1.200,00">
+    </div>
+    <div class="feld-hilfe">Ein Elftel der Vorauszahlungen des Vorjahres. Aus deinen Buchungen {{ svz_jahr - 1 }} berechnet: <strong>{{ svz_vorschlag | euro }}</strong>.
+      Sie wird automatisch in der Voranmeldung für Dezember {{ svz_jahr }} abgezogen. Beim Bezahlen auf Konto 3830 buchen.</div>
+  </div>
+
+  <div>
+    <label>Versteuerung</label>
+    <div class="umschalter">
+      <label><input type="radio" name="versteuerung" value="soll" {{ 'checked' if einst.versteuerung == 'soll' }}> Soll (nach Rechnungsdatum)</label>
+      <label><input type="radio" name="versteuerung" value="ist" {{ 'checked' if einst.versteuerung == 'ist' }}> Ist (nach Zahlungseingang)</label>
+    </div>
+    <div class="feld-hilfe">Ist-Versteuerung nur, wenn das Finanzamt sie genehmigt hat (§ 20 UStG, z. B. Vorjahresumsatz bis 800.000 €). Dann zählt die Umsatzsteuer erst, wenn der Kunde bezahlt hat. Die Vorsteuer zählt weiter nach Rechnungsdatum.</div>
+  </div>
+
+  <div>
+    <label for="eigene_ustidnr">Eigene USt-IdNr.</label>
+    <input id="eigene_ustidnr" name="eigene_ustidnr" value="{{ einst.eigene_ustidnr }}" placeholder="DE123456789">
+    <div class="feld-hilfe">Damit erkennt das Programm beim Auslesen, welche USt-IdNr. auf einer Rechnung die deines Geschäftspartners ist.</div>
+  </div>
+
+  <div>
+    <label>Zusammenfassende Meldung</label>
+    <div class="umschalter">
+      <label><input type="radio" name="zm_zeitraum" value="monat" {{ 'checked' if einst.zm_zeitraum == 'monat' }}> monatlich</label>
+      <label><input type="radio" name="zm_zeitraum" value="quartal" {{ 'checked' if einst.zm_zeitraum == 'quartal' }}> quartalsweise</label>
+    </div>
+    <div class="feld-hilfe">Quartalsweise nur, wenn die innergemeinschaftlichen Warenlieferungen je Quartal höchstens 50.000 € betragen.</div>
+  </div>
+
+  <div class="aktionen" style="margin:0"><button class="primaer" type="submit">Speichern</button></div>
+</form>
+<p class="leise klein">Keine Steuerberatung. Bitte die Einstellungen einmal mit der Steuerberatung abgleichen.</p>
+{% endblock %}

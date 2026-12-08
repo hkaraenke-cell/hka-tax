@@ -2,7 +2,7 @@
 {% block titel %}Journal · HKA Tax{% endblock %}
 {% block inhalt %}
 <h1>Journal</h1>
-<p class="unter">Alle freigegebenen Buchungen. Einträge werden nicht mehr verändert.
+<p class="unter">Alle freigegebenen Buchungen.{% if fest_bis %} Festgeschrieben bis einschließlich {{ fest_bis_name }}.{% endif %} Falsche Buchungen werden storniert (Gegenbuchung) statt gelöscht, so bleibt nachvollziehbar, was passiert ist.
 <a href="/journal.csv{{ '?' ~ csv_q if csv_q }}">{{ 'Auswahl' if gefiltert else 'Alles' }} als CSV exportieren</a></p>
 
 <form class="karte journal-filter keindruck" method="get" action="/journal">
@@ -54,17 +54,27 @@
 {% else %}
 <div class="karte tabelle-scroll">
 <table>
-  <tr><th>Nr.</th><th>Datum</th><th>Beleg</th><th>Konto</th><th class="zahl-z">Soll</th><th class="zahl-z">Haben</th><th>Text</th></tr>
+  <tr><th>Nr.</th><th>Datum</th><th>Beleg</th><th>Konto</th><th class="zahl-z">Soll</th><th class="zahl-z">Haben</th><th>Text</th><th class="keindruck"></th></tr>
   {% for g in buchungen %}
     {% for z in g.zeilen %}
-    <tr class="{{ 'gruppe' if loop.first }} {{ 'treffer' if konto and z.konto == konto }}">
+    <tr class="{{ 'gruppe' if loop.first }} {{ 'treffer' if konto and z.konto == konto }} {{ 'storniert' if g.storniert_durch or g.storno_zu }}">
       <td>{{ g.nr if loop.first }}</td>
       <td>{{ g.datum | datum if loop.first }}</td>
       <td>{{ g.belegnr if loop.first }}</td>
       <td><a class="kontolink" href="/journal?konto={{ z.konto }}{{ '&von=' ~ von if von }}{{ '&bis=' ~ bis if bis }}" title="Nur dieses Konto zeigen">{{ z.konto }}</a> <span class="etikett">{{ konto_name(z.konto) }}</span></td>
       <td class="zahl-z">{{ z.soll_cent | euro if z.soll_cent }}</td>
       <td class="zahl-z">{{ z.haben_cent | euro if z.haben_cent }}</td>
-      <td>{{ g.text if loop.first }}</td>
+      <td>{% if loop.first %}{{ g.text }}
+        {% if g.storniert_durch %}<span class="marke rot">storniert durch Nr. {{ g.storniert_durch }}</span>{% endif %}
+        {% if g.storno_zu %}<span class="marke gelb">Storno</span>{% endif %}
+        {% if g.festgeschrieben %}<span class="marke" title="Monat festgeschrieben: nicht mehr änderbar">festgeschrieben</span>{% endif %}
+      {% endif %}</td>
+      <td class="keindruck">{% if loop.first and not g.storniert_durch and not g.storno_zu %}
+        <form method="post" action="/journal/{{ g.nr }}/stornieren" style="margin:0"
+              onsubmit="return confirm('Buchung {{ g.nr }} stornieren? Es wird eine Gegenbuchung angelegt{{ ' (mit heutigem Datum, weil der Monat festgeschrieben ist)' if g.festgeschrieben }}, der Beleg geht zurück zu „Prüfen & freigeben“.')">
+          <button type="submit" class="klein gefahr" title="Buchung rückgängig machen">Stornieren</button>
+        </form>
+      {% endif %}</td>
     </tr>
     {% endfor %}
   {% endfor %}

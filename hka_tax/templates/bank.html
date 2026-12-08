@@ -30,14 +30,14 @@ Gebucht wird erst nach deiner Freigabe.</p>
 {% else %}
 <div class="karte tabelle-scroll" style="margin-bottom:24px">
 <table>
-  <tr><th>Datum</th><th>Beleg</th><th>Partner</th><th>Art</th><th class="zahl-z">Betrag</th><th></th></tr>
+  <tr><th>Datum</th><th>Beleg</th><th>Partner</th><th>Art</th><th class="zahl-z">Offen</th><th></th></tr>
   {% for p in posten %}
   <tr>
     <td>{{ p.datum | datum }}</td>
     <td>{{ p.belegnr }}</td>
     <td>{{ p.partner }}</td>
     <td>{{ 'Wir zahlen' if p.art == 'eingang' else 'Kunde zahlt' }}</td>
-    <td class="zahl-z">{{ p.brutto_cent | euro }}</td>
+    <td class="zahl-z">{{ p.rest_cent | euro }}{% if p.rest_cent != p.brutto_cent %}<span class="erklaerung">von {{ p.brutto_cent | euro }}</span>{% endif %}</td>
     <td>{% if p.vorschlag_status == 'offen' %}<span class="marke gelb">noch nicht freigegeben</span>{% endif %}</td>
   </tr>
   {% endfor %}
@@ -63,6 +63,12 @@ Gebucht wird erst nach deiner Freigabe.</p>
         <span class="marke gruen">schon erfasst: {{ u.beleg_nr }}</span>
       {% elif u.zuordnung == 'ausgleich' %}
         <span class="marke gruen">Rechnung {{ u.ausgleich_nr }}</span>
+      {% elif u.zuordnung == 'skonto' %}
+        <span class="marke gruen">Rechnung {{ u.ausgleich_nr }} mit Skonto</span>
+      {% elif u.zuordnung == 'teilzahlung' %}
+        <span class="marke gruen">Teilzahlung {{ u.ausgleich_nr }}</span>
+      {% elif u.zuordnung == 'sammelzahlung' %}
+        <span class="marke gruen">Sammelzahlung {{ u.ausgleich_nr | replace(',', ', ') }}</span>
       {% else %}
         <span class="marke">neue Buchung</span>
       {% endif %}

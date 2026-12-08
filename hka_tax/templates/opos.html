@@ -38,7 +38,7 @@
         <td>{% if p.datei %}<a href="/belege/datei/{{ p.datei }}" target="_blank">{{ p.belegnr }}</a>{% else %}{{ p.belegnr }}{% endif %}</td>
         <td>{{ p.datum | datum }}</td>
         <td class="zahl-z {{ 'minus' if p.ueberfaellig }}">{{ p.tage }} {{ "Tag" if p.tage == 1 else "Tage" }}</td>
-        <td class="zahl-z">{{ p.brutto_cent | euro }}</td>
+        <td class="zahl-z">{{ p.offen_cent | euro }}{% if p.offen_cent != p.brutto_cent %}<span class="erklaerung">von {{ p.brutto_cent | euro }}</span>{% endif %}</td>
         <td>
           {% if p.zahlung_wartet %}<span class="marke gruen">Zahlung gefunden, <a href="/pruefen">freigeben</a></span>
           {% elif p.ueberfaellig %}<span class="marke rot">überfällig</span>

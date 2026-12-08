@@ -27,6 +27,9 @@ class Regel:
 
 # Eingangsrechnungen (Kosten). Erste passende Regel gewinnt.
 REGELN_EINGANG: list[Regel] = [
+    Regel(r"sondervorauszahlung|1/11", "3830", "", "Umsatzsteuer-Sondervorauszahlung"),
+    Regel(r"umsatzsteuer-?voranmeldung|ust-?va|umsatzsteuer \d{2}/\d{4}|finanzamt.*umsatzsteuer", "3820", "",
+          "Umsatzsteuer-Vorauszahlung"),
     Regel(r"tankstelle|aral|shell|esso|total ?energies|tanken|kraftstoff|benzin|diesel", "6530", "9", "Kfz-Kosten"),
     Regel(r"telekom|vodafone|o2|telefónica|telefonica|mobilfunk|telefon", "6805", "9", "Telefon"),
     Regel(r"internet|hosting|domain|strato|ionos|hetzner|all-inkl", "6810", "9", "Internet/Hosting"),
@@ -130,7 +133,7 @@ def schlage_vor(
     if art == "eingang" and REVERSE_CHARGE_HINWEIS.search(text):
         hinweise.append(
             "Möglicher ausländischer Anbieter: prüfen, ob Reverse-Charge (§ 13b UStG) gilt. "
-            "Das bildet diese Version noch nicht automatisch ab."
+            "Steht auf der Rechnung keine deutsche Umsatzsteuer, Steuerschlüssel 94 wählen."
         )
         sicherheit = min(sicherheit, 50)
 

@@ -1,26 +1,57 @@
 {% extends "base.html" %}
 {% block inhalt %}
 <h1>Übersicht</h1>
-<p class="unter">Laufende Buchhaltung nach SKR04. Belege erfassen, Vorschläge prüfen, freigeben.</p>
+<p class="unter">Monatsabschluss {{ zr_name(monat) }}: Was ist noch zu tun? Den Monat stellen Sie oben bei „Zeitraum“ um.</p>
 
-<div class="raster">
-  <a class="karte" href="/pruefen" style="text-decoration:none;color:inherit">
-    <div class="etikett">Warten auf Freigabe</div>
-    <div class="zahl">{{ k.offen }}</div>
-  </a>
-  <div class="karte">
-    <div class="etikett">Freigegebene Buchungen</div>
-    <div class="zahl">{{ k.freigegeben }}</div>
+<div class="ablauf">
+  {% for s in schritte %}
+  <div class="schritt {{ s.status }}">
+    <div class="etikett">{{ s.nr }}. {{ s.titel }}</div>
+    <div class="wert">{{ s.wert }}</div>
+    {% if s.link %}<a href="{{ s.link }}">{{ s.link_text }}</a>{% endif %}
+    {% if s.zusatz %}<div class="zusatz">{{ s.zusatz }}</div>{% endif %}
   </div>
+  {% endfor %}
+</div>
+
+<div class="uebersicht-zwei">
   <div class="karte">
-    <div class="etikett">Vorsteuer (gebucht)</div>
-    <div class="zahl">{{ k.vorsteuer | euro }}</div>
+    <h2>Kurzüberblick {{ zr_name(monat) }}</h2>
+    {% if b.hat_daten %}
+    {% set umsatz = b.zeilen[0] %}
+    {% set roh = b.zeilen | selectattr('schluessel', 'equalto', 'rohertrag') | first %}
+    {% set erg = b.zeilen | last %}
+    <div class="bwa-kacheln" style="margin:0">
+      <div class="karte"><div class="etikett">Umsatz</div><div class="zahl">{{ umsatz.monat | euro }}</div></div>
+      <div class="karte"><div class="etikett">Rohertrag</div><div class="zahl">{{ roh.monat | euro }}</div></div>
+      <div class="karte"><div class="etikett">Ergebnis</div><div class="zahl {{ 'zahllast' if erg.monat < 0 else 'erstattung' }}">{{ erg.monat | euro }}</div></div>
+    </div>
+    <p class="etikett" style="margin:10px 0 0"><a href="#bwa">Ganze BWA ansehen ↓</a></p>
+    {% else %}
+    <p class="etikett" style="margin:0">Noch keine freigegebenen Buchungen in diesem Monat.</p>
+    {% endif %}
   </div>
-  <div class="karte">
-    <div class="etikett">Umsatzsteuer (gebucht)</div>
-    <div class="zahl">{{ k.umsatzsteuer | euro }}</div>
+  <div class="karte faellig">
+    <h2>Demnächst fällig</h2>
+    {% for f in faellig %}
+    <div class="zeile {{ 'dringend' if f.dringend }}">
+      {% if f.link %}<a href="{{ f.link }}">{{ f.text }}</a>{% else %}<span>{{ f.text }}</span>{% endif %}
+      <span class="etikett wann">{{ f.wann }}</span>
+    </div>
+    {% else %}
+    <p class="etikett" style="margin:0">Nichts Dringendes.</p>
+    {% endfor %}
   </div>
 </div>
+
+{% if k.offen + k.freigegeben + k.abgelehnt == 0 %}
+<div class="aktionen" style="margin-bottom:24px">
+  <a class="knopf primaer" href="/belege/neu">Belege hochladen</a>
+  <form method="post" action="/beispieldaten" style="margin:0">
+    <button type="submit">Beispielbelege laden</button>
+  </form>
+</div>
+{% endif %}
 
 {% if fehlend %}
 <section class="karte fehlende-belege" id="fehlende-belege">
@@ -57,50 +88,18 @@
 </section>
 {% endif %}
 
-<div class="karte" style="margin-bottom:24px">
-  <div class="etikett">Vorläufige Zahllast (Umsatzsteuer − Vorsteuer), alle freigegebenen Buchungen</div>
-  <div class="zahl">{{ k.zahllast | euro }}</div>
-  <p class="etikett" style="margin:8px 0 0">Nur eine Vorschau über alle Zeiträume. Die Werte je Monat oder Quartal mit Kennzahlen stehen unter <a href="/ustva">Umsatzsteuervoranmeldung</a>.</p>
-</div>
-
-<div class="aktionen">
-  <a class="knopf primaer" href="/belege/neu">Belege hochladen</a>
-  <a class="knopf" href="/pruefen">Vorschläge prüfen</a>
-  {% if k.offen + k.freigegeben + k.abgelehnt == 0 %}
-  <form method="post" action="/beispieldaten" style="margin:0">
-    <button type="submit">Beispielbelege laden</button>
-  </form>
-  {% endif %}
-</div>
-
 <section class="karte" id="bwa" style="margin-top:28px">
   <div class="bwa-kopf">
     <div>
       <h2>Wie läuft das Geschäft? (BWA)</h2>
       <div class="etikett">Kurzfristige Erfolgsrechnung aus den freigegebenen Buchungen, nach Belegdatum</div>
     </div>
-    {% if bwa_monate %}
-    <form method="get" action="/#bwa">
-      <label for="bwa_monat" style="margin:0">Monat</label>
-      <select name="bwa_monat" id="bwa_monat" onchange="this.form.submit()">
-        {% for m in bwa_monate %}<option value="{{ m }}" {{ 'selected' if m == b.monat }}>{{ monat_name(m) }}</option>{% endfor %}
-      </select>
-      <noscript><button type="submit" class="klein">Zeigen</button></noscript>
-    </form>
-    {% endif %}
   </div>
 
   {% if not b.hat_daten %}
-  <p class="leer" style="padding:28px 12px">Noch keine freigegebenen Buchungen auf Umsatz- oder Kostenkonten. Sobald Sie Buchungen freigeben, erscheint hier die BWA.</p>
+  <p class="leer" style="padding:28px 12px">Noch keine freigegebenen Buchungen auf Umsatz- oder Kostenkonten bis {{ zr_name(monat) }}. Sobald Sie Buchungen freigeben, erscheint hier die BWA.</p>
   {% else %}
   {% set umsatz = b.zeilen[0] %}
-  {% set roh = b.zeilen | selectattr('schluessel', 'equalto', 'rohertrag') | first %}
-  {% set erg = b.zeilen | last %}
-  <div class="bwa-kacheln">
-    <div class="karte"><div class="etikett">Umsatz {{ b.monat_name }}</div><div class="zahl">{{ umsatz.monat | euro }}</div></div>
-    <div class="karte"><div class="etikett">Rohertrag {{ b.monat_name }}</div><div class="zahl">{{ roh.monat | euro }}</div></div>
-    <div class="karte"><div class="etikett">Ergebnis {{ b.monat_name }}</div><div class="zahl {{ 'zahllast' if erg.monat < 0 else 'erstattung' }}">{{ erg.monat | euro }}</div></div>
-  </div>
   <div class="tabelle-scroll">
   <table class="bwa">
     <tr>

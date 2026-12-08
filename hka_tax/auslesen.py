@@ -338,7 +338,7 @@ def rechnung_auslesen(text: str, bekannte_partner: list[str] | None = None, eige
     if re.search(r"steuerschuldnerschaft des leistungsempfängers|reverse\s*charge|§\s*13b", text, re.I):
         e.steuersatz = 0
         e.hinweise.append("Auf der Rechnung steht Reverse-Charge (§ 13b UStG): Du schuldest die Umsatzsteuer. "
-                          "Diese Version bucht das noch nicht automatisch.")
+                          "Das Programm bucht Vorsteuer und Umsatzsteuer dafür automatisch.")
     elif e.steuersatz is None and re.search(r"umsatzsteuerfrei|steuerfrei|§\s*4\s*nr|kleinunternehmer|§\s*19\s*ustg", text, re.I):
         e.steuersatz = 0
         e.hinweise.append("Rechnung ohne Umsatzsteuer (steuerfrei oder Kleinunternehmer).")
