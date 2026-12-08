@@ -33,6 +33,9 @@ KONTEN: dict[str, Konto] = {
         Konto("3250", "Erhaltene Anzahlungen auf Bestellungen", "passiv"),
         Konto("3300", "Verbindlichkeiten aus Lieferungen und Leistungen", "passiv"),
         Konto("3500", "Sonstige Verbindlichkeiten", "passiv"),
+        Konto("3720", "Verbindlichkeiten aus Lohn und Gehalt", "passiv"),
+        Konto("3730", "Verbindlichkeiten aus Lohn- und Kirchensteuer", "passiv"),
+        Konto("3740", "Verbindlichkeiten im Rahmen der sozialen Sicherheit", "passiv"),
         Konto("3801", "Umsatzsteuer 7 %", "steuer"),
         Konto("3802", "Umsatzsteuer aus innergemeinschaftlichem Erwerb", "steuer"),
         Konto("3804", "Umsatzsteuer aus innergemeinschaftlichem Erwerb 19 %", "steuer"),
@@ -58,6 +61,13 @@ KONTEN: dict[str, Konto] = {
         Konto("5920", "Bauleistungen eines im Inland ansässigen Unternehmers (§ 13b UStG)", "aufwand"),
         Konto("5925", "Leistungen eines im Ausland ansässigen Unternehmers 19 % Vorsteuer und 19 % Umsatzsteuer",
               "aufwand"),
+        # Personal (Lohnbuchungen)
+        Konto("6020", "Gehälter", "aufwand"),
+        Konto("6024", "Geschäftsführergehälter der GmbH-Gesellschafter", "aufwand"),
+        Konto("6035", "Löhne für Minijobs", "aufwand"),
+        Konto("6040", "Pauschale Steuer für Aushilfen", "aufwand"),
+        Konto("6110", "Gesetzliche soziale Aufwendungen", "aufwand"),
+        Konto("6130", "Freiwillige soziale Aufwendungen, lohnsteuerfrei", "aufwand"),
         # Sonstige betriebliche Aufwendungen
         Konto("6300", "Sonstige betriebliche Aufwendungen", "aufwand"),
         Konto("6310", "Miete (unbewegliche Wirtschaftsgüter)", "aufwand"),

@@ -127,3 +127,6 @@ def _migrieren(con: sqlite3.Connection) -> None:
         # UStVA-Kennzahl der Zeile. NULL = vor dieser Version gebucht (Kennzahl dann nach Konto).
         con.execute("ALTER TABLE buchungen ADD COLUMN ustva_kz TEXT")
         con.commit()
+
+    from . import lohn
+    lohn.einrichten(con)

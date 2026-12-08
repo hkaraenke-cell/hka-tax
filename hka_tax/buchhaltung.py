@@ -1,5 +1,6 @@
 """Fachlogik: Belege erfassen, Vorschläge erzeugen, freigeben, Journal."""
 
+import json
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -183,7 +184,7 @@ def beleg_laden(con: sqlite3.Connection, beleg_id: int) -> dict:
     """Beleg mit seinem offenen Vorschlag (nur offene Belege sind änderbar)."""
     r = con.execute(
         "SELECT b.*, v.bu FROM belege b JOIN vorschlaege v ON v.beleg_id = b.id"
-        " WHERE b.id=? AND v.status='offen'"
+        " WHERE b.id=? AND v.status='offen' AND v.zeilen_json IS NULL"
         "   AND NOT EXISTS (SELECT 1 FROM bankumsaetze u WHERE u.beleg_id = b.id)", (beleg_id,)).fetchone()
     if not r:
         raise Fehler("Beleg nicht gefunden oder schon geprüft.")
@@ -456,11 +457,13 @@ def zeilen_berechnen(soll: str, haben: str, bu: str, brutto_cent: int, umkehren:
 
 
 def vorschlag_zeilen(con: sqlite3.Connection, v) -> list[Zeile]:
-    """Journalzeilen eines Vorschlags inkl. Belegtyp (Korrektur, Schlussrechnung) und § 13b-Kennzahl.
+    """Journalzeilen eines Vorschlags: fest vorgegeben (Splitbuchung, z. B. Lohn) oder berechnet, inkl. Belegtyp (Korrektur, Schlussrechnung) und § 13b-Kennzahl.
 
     v braucht: soll, haben, bu, brutto_cent, art; optional belegtyp, bezug_beleg_id, ust_idnr.
     """
     k = v.keys() if hasattr(v, "keys") else v
+    if "zeilen_json" in k and v["zeilen_json"]:   # fest vorgegebene Zeilen (Splitbuchung, z. B. Lohn)
+        return [Zeile(kt, s, h) for kt, s, h in json.loads(v["zeilen_json"])]
     typ = v["belegtyp"] if "belegtyp" in k and v["belegtyp"] else "rechnung"
     ust_idnr = v["ust_idnr"] if "ust_idnr" in k and v["ust_idnr"] else ""
     ausgleich = "ausgleich_beleg_id" in k and v["ausgleich_beleg_id"] is not None
@@ -523,8 +526,8 @@ def freigeben(con: sqlite3.Connection, vid: int) -> int:
     )
     con.execute("UPDATE vorschlaege SET status='freigegeben', geprueft_am=datetime('now') WHERE id=?", (vid,))
 
-    if v["ausgleich_beleg_id"] is not None or v["belegtyp"] == "anzahlung":
-        return nr  # Zahlungsausgleich bzw. Anzahlung: nichts zu lernen (sonst landet die Schlussrechnung auf 3250)
+    if v["ausgleich_beleg_id"] is not None or v["zeilen_json"] or v["belegtyp"] == "anzahlung":
+        return nr  # Zahlungsausgleich, Lohnbuchung bzw. Anzahlung: nichts zu lernen (sonst landet die Schlussrechnung auf 3250)
 
     # Lernen: Sachkonto (nicht das Gegenkonto) für diesen Partner merken.
     sachkonto = v["soll"] if v["art"] == "eingang" else v["haben"]
