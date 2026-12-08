@@ -463,7 +463,7 @@ Steuerschlüssel:
         "bankumsaetze": [{"nr": u["nr"], "datum": u["datum"], "betrag_eur": u["betrag_cent"] / 100,
                           "name": u["name"], "verwendungszweck": u["zweck"]} for u in umsaetze],
         "offene_rechnungen": [{"id": p["id"], "art": p["art"], "datum": p["datum"], "rechnungsnummer": p["belegnr"],
-                               "partner": p["partner"], "betrag_eur": p["brutto_cent"] / 100,
+                               "partner": p["partner"], "betrag_eur": p.get("rest_cent", p["brutto_cent"]) / 100,
                                "beschreibung": p["beschreibung"]} for p in posten[:300]],
     }
     inhalt = [{"type": "text", "text": json.dumps(daten, ensure_ascii=False)}]

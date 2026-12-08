@@ -260,3 +260,4 @@ a.kontolink:hover { color: var(--akzent); }
 tr.storniert td { color: var(--leise); }
 tr.storniert td .marke { color: inherit; }
 tr.storniert td .marke.rot { color: var(--rot); }
+td.zahl-z .erklaerung { display: block; font-size: 12px; font-weight: 400; color: var(--leise); }

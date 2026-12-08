@@ -40,6 +40,7 @@ Freigegebene Buchungen stehen fest im Journal.</p>
       {% if v.beschreibung %}<div class="meta">{{ v.beschreibung }}</div>{% endif %}
       {% if v.aus_bank %}<div class="meta"><span class="marke">Kontoauszug</span>{% if v.ausgleich_nr %} <span class="marke gruen">gleicht Rechnung {{ v.ausgleich_nr }} vom {{ v.ausgleich_datum | datum }} aus</span>{% endif %}</div>{% endif %}
       <div class="betrag">{{ v.brutto_cent | euro }}</div>
+      {% if v.brutto_cent != v.beleg_brutto_cent %}<div class="meta">Teil des Umsatzes über {{ v.beleg_brutto_cent | euro }}</div>{% endif %}
       <div class="meta">
         {% if v.datei %}<a href="/belege/datei/{{ v.datei }}" target="_blank">Beleg ansehen</a> · {% endif %}
         {% if v.zeilen_json %}<a href="/lohn?monat={{ v.datum[:7] }}">Zur Lohnabrechnung</a>{% elif not v.aus_bank %}<a href="/belege/{{ v.beleg_id }}/bearbeiten">Belegdaten korrigieren</a>{% endif %}
