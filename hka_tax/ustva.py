@@ -220,6 +220,15 @@ def berechnen(con: sqlite3.Connection, zr: Zeitraum) -> Voranmeldung:
         if r["art"] == "eingang" and "Reverse-Charge" in (r["hinweise"] or ""):
             reverse.append(f"{r['partner']} ({r['belegnr']})")
 
+    nachgebucht = con.execute(
+        "SELECT COUNT(DISTINCT v.id) FROM vorschlaege v JOIN belege b ON b.id = v.beleg_id"
+        " JOIN buchungen j ON j.vorschlag_id = v.id"
+        " WHERE b.datum >= ? AND b.datum < ? AND v.status = 'freigegeben' AND j.storno_zu IS NULL"
+        "   AND substr(j.datum, 1, 7) <> substr(b.datum, 1, 7)", (von, bis)).fetchone()[0]
+    if nachgebucht:
+        va.hinweise.append(f"{nachgebucht} Beleg(e) aus diesem Zeitraum wurden erst nach der Festschreibung "
+                           "(im laufenden Monat) gebucht oder korrigiert. Sie sind hier enthalten. Wurde die "
+                           "Voranmeldung schon abgegeben, bitte prüfen, ob eine berichtigte Anmeldung nötig ist.")
     if offen:
         va.hinweise.append(f"{offen} Beleg(e) aus diesem Zeitraum warten noch auf Freigabe und sind "
                            "nicht enthalten. Am besten erst freigeben, dann abtippen.")

@@ -279,12 +279,14 @@ def freigeben(con: sqlite3.Connection, vid: int) -> int:
     if v["status"] != "offen":
         raise Fehler("Dieser Vorschlag wurde bereits geprüft.")
 
+    from .festschreibung import buchungsdatum
     zeilen = vorschlag_zeilen(v)
+    datum = buchungsdatum(con, v["datum"])  # Belegmonat festgeschrieben -> im offenen Monat buchen
     nr = con.execute("SELECT COALESCE(MAX(buchungsnr), 0) + 1 FROM buchungen").fetchone()[0]
     con.executemany(
         "INSERT INTO buchungen (buchungsnr, vorschlag_id, datum, belegnr, konto, soll_cent, haben_cent, text)"
         " VALUES (?,?,?,?,?,?,?,?)",
-        [(nr, vid, v["datum"], v["belegnr"], z.konto, z.soll_cent, z.haben_cent, v["buchungstext"]) for z in zeilen],
+        [(nr, vid, datum, v["belegnr"], z.konto, z.soll_cent, z.haben_cent, v["buchungstext"]) for z in zeilen],
     )
     con.execute("UPDATE vorschlaege SET status='freigegeben', geprueft_am=datetime('now') WHERE id=?", (vid,))
 
@@ -313,7 +315,10 @@ def stornieren(con: sqlite3.Connection, nr: int) -> int:
     ANNAHME: Die Stornobuchung bekommt das Datum der Originalbuchung, damit sich
     Monat, BWA und UStVA dieses Zeitraums wieder ausgleichen. Wurde die UStVA für
     diesen Monat schon abgegeben, muss sie berichtigt werden.
+    Ist der Monat der Originalbuchung festgeschrieben, wird das Storno mit dem
+    heutigen Datum im offenen Monat gebucht.
     """
+    from .festschreibung import buchungsdatum
     zeilen = con.execute("SELECT * FROM buchungen WHERE buchungsnr=? ORDER BY id", (nr,)).fetchall()
     if not zeilen:
         raise Fehler(f"Buchung {nr} gibt es nicht.")
@@ -325,7 +330,7 @@ def stornieren(con: sqlite3.Connection, nr: int) -> int:
     con.executemany(
         "INSERT INTO buchungen (buchungsnr, vorschlag_id, datum, belegnr, konto, soll_cent, haben_cent, text, storno_zu)"
         " VALUES (?,?,?,?,?,?,?,?,?)",
-        [(neu, z["vorschlag_id"], z["datum"], z["belegnr"], z["konto"], z["haben_cent"], z["soll_cent"],
+        [(neu, z["vorschlag_id"], buchungsdatum(con, z["datum"]), z["belegnr"], z["konto"], z["haben_cent"], z["soll_cent"],
           f"Storno zu Nr. {nr}: {z['text']}"[:120], nr) for z in zeilen],
     )
     con.execute("UPDATE vorschlaege SET status='offen', geprueft_am=NULL WHERE id=?", (zeilen[0]["vorschlag_id"],))
@@ -344,6 +349,7 @@ def ablehnen(con: sqlite3.Connection, vid: int) -> None:
 # ---------- Auswertungen ----------
 
 def offene_vorschlaege(con: sqlite3.Connection) -> list[dict]:
+    from .festschreibung import buchungsdatum
     rows = con.execute(
         "SELECT v.*, b.datum, b.belegnr, b.partner, b.beschreibung, b.brutto_cent, b.art, b.zahlungsart, b.datei,"
         "       EXISTS (SELECT 1 FROM bankumsaetze u WHERE u.beleg_id = b.id) AS aus_bank,"
@@ -356,6 +362,10 @@ def offene_vorschlaege(con: sqlite3.Connection) -> list[dict]:
     for r in rows:
         d = dict(r)
         d["hinweise"] = [h for h in d["hinweise"].split("\n") if h]
+        d["buchungsdatum"] = buchungsdatum(con, d["datum"])
+        if d["buchungsdatum"] != d["datum"]:
+            d["hinweise"].insert(0, "Der Monat dieses Belegs ist schon festgeschrieben. Die Buchung kommt deshalb "
+                                    "mit dem heutigen Datum in den laufenden Monat (Belegdatum bleibt sichtbar).")
         try:
             d["zeilen"] = vorschlag_zeilen(d)
             d["fehler"] = ""
@@ -381,11 +391,14 @@ def journal(con: sqlite3.Connection, konto: str = "", von: str = "", bis: str = 
     wo = f" WHERE {' AND '.join(bed)}" if bed else ""
     rows = con.execute(f"SELECT * FROM buchungen{wo} ORDER BY buchungsnr DESC, id", werte).fetchall()
     storniert = dict(con.execute("SELECT storno_zu, buchungsnr FROM buchungen WHERE storno_zu IS NOT NULL").fetchall())
+    from .festschreibung import festgeschrieben_bis
+    fest_bis = festgeschrieben_bis(con)
     gruppen: dict[int, dict] = {}
     for r in rows:
         g = gruppen.setdefault(r["buchungsnr"], {
             "nr": r["buchungsnr"], "datum": r["datum"], "belegnr": r["belegnr"], "text": r["text"], "zeilen": [],
-            "storno_zu": r["storno_zu"], "storniert_durch": storniert.get(r["buchungsnr"])})
+            "storno_zu": r["storno_zu"], "storniert_durch": storniert.get(r["buchungsnr"]),
+            "festgeschrieben": bool(fest_bis) and r["datum"][:7] <= fest_bis})
         g["zeilen"].append(dict(r))
     return list(gruppen.values())
 
