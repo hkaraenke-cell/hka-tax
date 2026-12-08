@@ -318,3 +318,11 @@ ul.beispiele li { margin-bottom: 6px; }
 @media (max-width: 820px) { .steuer-raster, .chat-raster { grid-template-columns: 1fr; } }
 table.steuer td:first-child, table.steuer td:nth-child(2) { white-space: nowrap; }
 table.steuer .herkunft { display: block; }
+
+/* Umsatzsteuer: Sonderfälle im Belegformular, Einstellungen, ZM */
+details.ust-sonderfaelle { border: 1px solid var(--linie); border-radius: 8px; padding: 10px 14px; }
+details.ust-sonderfaelle summary { cursor: pointer; font-weight: 600; }
+.formular-innen { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 12px; }
+@media (max-width: 700px) { .formular-innen { grid-template-columns: 1fr; } }
+form.ust-einst { display: grid; gap: 18px; max-width: 760px; }
+form.ust-einst .feld-hilfe { color: var(--leise); font-size: .88em; margin-top: 4px; }

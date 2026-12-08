@@ -83,7 +83,8 @@
 
   <div>
     <label for="betrag">Bruttobetrag (inkl. USt) {{ auto('betrag') }}</label>
-    <input id="betrag" class="{{ auto_klasse('betrag') }}" name="betrag" inputmode="decimal" value="{{ werte.get('betrag', '') }}" placeholder="119,00" required>
+    <input id="betrag" class="{{ auto_klasse('betrag') }}" name="betrag" inputmode="decimal" value="{{ werte.get('betrag', '') }}" placeholder="119,00">
+    <div class="kontoname">Bei Fremdwährung leer lassen (siehe Sonderfälle unten).</div>
     {% if erkannt and erkannt.netto_cent %}<div class="kontoname">Netto {{ erkannt.netto_cent|euro }}{% if erkannt.steuer_cent is not none %} · Steuer {{ erkannt.steuer_cent|euro }}{% endif %}</div>{% endif %}
   </div>
   <div>
@@ -103,12 +104,52 @@
       {% endfor %}
     </select>
   </div>
-  {% if erkannt and erkannt.ust_id %}
   <div>
-    <label>USt-IdNr. des Partners</label>
-    <input value="{{ erkannt.ust_id }}" readonly>
+    <label for="ust_idnr">USt-IdNr. des Partners {{ auto('ust_id') }}</label>
+    <input id="ust_idnr" class="{{ auto_klasse('ust_id') }}" name="ust_idnr" value="{{ werte.get('ust_idnr', '') }}" placeholder="nur bei EU-Ausland nötig, z. B. ATU12345678">
   </div>
-  {% endif %}
+
+  {% set fw = werte.get('waehrung', 'EUR') not in ('', 'EUR') %}
+  {% set sonder = werte.get('belegtyp', 'rechnung') != 'rechnung' or fw %}
+  <details class="breit ust-sonderfaelle" {{ 'open' if sonder }}>
+    <summary>Sonderfälle: Gutschrift, Anzahlung, Fremdwährung</summary>
+    <div class="formular-innen">
+      <div>
+        <label for="belegtyp">Belegtyp</label>
+        <select id="belegtyp" name="belegtyp">
+          {% for wert, text in BELEGTYPEN.items() %}
+          <option value="{{ wert }}" {{ 'selected' if werte.get('belegtyp', 'rechnung') == wert }}>{{ text }}</option>
+          {% endfor %}
+        </select>
+        <div class="kontoname">Gutschrift/Korrektur mindert eine frühere Rechnung. Schlussrechnung verrechnet eine Anzahlung.</div>
+      </div>
+      <div>
+        <label for="bezug_beleg_id">Bezieht sich auf</label>
+        <select id="bezug_beleg_id" name="bezug_beleg_id">
+          <option value="">– kein Bezug –</option>
+          {% for r in bezugsbelege if r.id != beleg_id %}
+          <option value="{{ r.id }}" {{ 'selected' if werte.get('bezug_beleg_id', '') == r.id|string }}>{{ r.datum|datum }} · {{ r.partner }} · {{ r.belegnr }} · {{ r.brutto_cent|euro }}{{ ' · Anzahlung' if r.belegtyp == 'anzahlung' }}</option>
+          {% endfor %}
+        </select>
+        <div class="kontoname">Bei der Schlussrechnung die Anzahlung wählen, bei einer Korrektur die ursprüngliche Rechnung.</div>
+      </div>
+      <div>
+        <label for="waehrung">Währung</label>
+        <select id="waehrung" name="waehrung">
+          {% for w in WAEHRUNGEN %}<option {{ 'selected' if werte.get('waehrung', 'EUR') == w }}>{{ w }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="betrag_fw">Betrag in Fremdwährung (brutto)</label>
+        <input id="betrag_fw" name="betrag_fw" inputmode="decimal" value="{{ werte.get('betrag_fw', '') }}" placeholder="z. B. 120,00">
+      </div>
+      <div>
+        <label for="kurs">Kurs (1 EUR = … Fremdwährung)</label>
+        <input id="kurs" name="kurs" inputmode="decimal" value="{{ werte.get('kurs', '') }}" placeholder="z. B. 1,0825">
+        <div class="kontoname">Monatsdurchschnittskurs des BMF für den Monat der Leistung. Der Euro-Betrag wird daraus berechnet.</div>
+      </div>
+    </div>
+  </details>
 
   {% if datei_name %}
   <input type="hidden" name="datei_gespeichert" value="{{ datei_name }}">

@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS bankumsaetze (
     importiert_am TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Einstellungen zur Umsatzsteuer (Voranmeldungszeitraum, Dauerfristverlängerung, Soll/Ist ...).
+CREATE TABLE IF NOT EXISTS ust_einstellungen (
+    schluessel    TEXT PRIMARY KEY,
+    wert          TEXT NOT NULL
+);
+
 -- Was beim Freigeben gelernt wurde: Partner -> Konto/Steuerschlüssel.
 CREATE TABLE IF NOT EXISTS lernregeln (
     art           TEXT NOT NULL,
@@ -110,7 +116,23 @@ def _migrieren(con: sqlite3.Connection) -> None:
         # Gesetzt, wenn bewusst kein eigener Beleg nötig ist (z. B. Bankgebühren laut Kontoauszug).
         con.execute("ALTER TABLE belege ADD COLUMN ohne_beleg_grund TEXT")
         con.commit()
+    # Umsatzsteuer: Belegtyp, Bezug, USt-IdNr. des Partners, Fremdwährung.
+    for spalte, typ in [
+        ("belegtyp", "TEXT NOT NULL DEFAULT 'rechnung'"),  # rechnung | korrektur | anzahlung | schluss
+        ("bezug_beleg_id", "INTEGER REFERENCES belege(id)"),  # korrigierte Rechnung bzw. verrechnete Anzahlung
+        ("ust_idnr", "TEXT NOT NULL DEFAULT ''"),          # USt-IdNr. des Geschäftspartners
+        ("waehrung", "TEXT NOT NULL DEFAULT 'EUR'"),
+        ("betrag_fw_cent", "INTEGER"),                     # Bruttobetrag in Fremdwährung (Cent)
+        ("kurs", "TEXT"),                                   # 1 EUR = kurs Fremdwährung
+    ]:
+        if spalte not in belege:
+            con.execute(f"ALTER TABLE belege ADD COLUMN {spalte} {typ}")
+            con.commit()
     buchungen = {r["name"] for r in con.execute("PRAGMA table_info(buchungen)")}
+    if "ustva_kz" not in buchungen:
+        # UStVA-Kennzahl der Zeile. NULL = vor dieser Version gebucht (Kennzahl dann nach Konto).
+        con.execute("ALTER TABLE buchungen ADD COLUMN ustva_kz TEXT")
+        con.commit()
     if "storno_zu" not in buchungen:
         # Bei Stornobuchungen: Nummer der Buchung, die damit rückgängig gemacht wird.
         con.execute("ALTER TABLE buchungen ADD COLUMN storno_zu INTEGER")

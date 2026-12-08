@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titel %}Zusammenfassende Meldung · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Zusammenfassende Meldung</h1>
+<p class="unter">Steuerfreie Lieferungen und Leistungen an Unternehmer in anderen EU-Ländern, je USt-IdNr. des Kunden. Abgabe beim Bundeszentralamt für Steuern über „Mein ELSTER“ bis zum 25. des Folgemonats (keine Dauerfristverlängerung).</p>
+
+<form method="get" action="/zm" class="karte zeitraum-wahl keindruck">
+  <div>
+    <label>Abgabe</label>
+    <div class="umschalter">
+      <label><input type="radio" name="art" value="monat" onchange="this.form.submit()" {{ 'checked' if zr.art == 'monat' }}> monatlich</label>
+      <label><input type="radio" name="art" value="quartal" onchange="this.form.submit()" {{ 'checked' if zr.art == 'quartal' }}> quartalsweise</label>
+    </div>
+  </div>
+  <div>
+    <label for="zeitraum">Zeitraum</label>
+    {% if zr.art == 'monat' %}
+    <select id="zeitraum" name="monat" onchange="this.form.submit()">
+      {% for m in MONATE %}<option value="{{ loop.index }}" {{ 'selected' if loop.index == zr.nr }}>{{ m }}</option>{% endfor %}
+    </select>
+    {% else %}
+    <select id="zeitraum" name="quartal" onchange="this.form.submit()">
+      {% for q in QUARTALE %}<option value="{{ loop.index }}" {{ 'selected' if loop.index == zr.nr }}>{{ q }}</option>{% endfor %}
+    </select>
+    {% endif %}
+  </div>
+  <div>
+    <label for="jahr">Jahr</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre %}<option {{ 'selected' if j == zr.jahr }}>{{ j }}</option>{% endfor %}
+    </select>
+  </div>
+  <div><button type="submit" class="primaer">Anzeigen</button></div>
+</form>
+
+{% for h in zm.hinweise %}<div class="hinweis gross">{{ h }}</div>{% endfor %}
+
+<div class="karte" style="margin-top:16px">
+  <h2>{{ zr.name }}</h2>
+  {% if zm.zeilen %}
+  <div class="tabelle-scroll">
+  <table class="ustva">
+    <tr><th>Land</th><th>USt-IdNr.</th><th>Kunde</th><th>Art</th><th class="zahl-z">Betrag (volle Euro)</th></tr>
+    {% for z in zm.zeilen %}
+    <tr>
+      <td><span class="kz">{{ z.land }}</span></td>
+      <td>{{ z.ustidnr }}</td>
+      <td>{{ z.partner }}</td>
+      <td>{{ z.art }} <span class="leise klein">{{ ART_NAME[z.art] }}</span></td>
+      <td class="zahl-z eintragen">{{ '{:,}'.format(z.betrag_euro).replace(',', '.') }} €</td>
+    </tr>
+    {% endfor %}
+    <tr class="summe"><td colspan="4">Summe</td><td class="zahl-z">{{ zm.summe_cent | euro }}</td></tr>
+  </table>
+  </div>
+  <div class="aktionen keindruck">
+    <a class="knopf primaer" href="/zm.csv?art={{ zr.art }}&jahr={{ zr.jahr }}&{{ 'monat' if zr.art == 'monat' else 'quartal' }}={{ zr.nr }}">CSV für ELSTER herunterladen</a>
+    <button type="button" onclick="window.print()">Drucken / als PDF speichern</button>
+  </div>
+  <ol class="schritte">
+    <li>In „Mein ELSTER“ das Formular <strong>Zusammenfassende Meldung</strong> öffnen und den Zeitraum wählen.</li>
+    <li>Die Zeilen abtippen oder die CSV-Datei über „CSV-Import“ hochladen.</li>
+    <li>Die Summe muss zu Kennzahl 41 und 21 der Umsatzsteuervoranmeldung passen.</li>
+  </ol>
+  {% else %}
+  <p class="leise">In diesem Zeitraum gibt es keine innergemeinschaftlichen Lieferungen oder Leistungen. Dann muss auch keine Zusammenfassende Meldung abgegeben werden.</p>
+  {% endif %}
+</div>
+<p class="leise klein">Erfasst werden Buchungen auf 4125 (innergemeinschaftliche Lieferung, Art L) und 4336 (sonstige Leistung, Art S). Dreiecksgeschäfte (Art D) bitte selbst ergänzen. Keine Steuerberatung.</p>
+{% endblock %}

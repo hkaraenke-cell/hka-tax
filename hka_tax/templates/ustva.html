@@ -2,7 +2,8 @@
 {% block titel %}Umsatzsteuervoranmeldung · HKA Tax{% endblock %}
 {% block inhalt %}
 <h1>Umsatzsteuervoranmeldung</h1>
-<p class="unter">Die Werte für ELSTER, berechnet aus deinen freigegebenen Buchungen. Einfach Kennzahl für Kennzahl abtippen.</p>
+<p class="unter">Die Werte für ELSTER, berechnet aus deinen freigegebenen Buchungen. Einfach Kennzahl für Kennzahl abtippen.
+  <a href="/ustva/einstellungen">Einstellungen</a>: {{ 'monatlich' if einst.zeitraum == 'monat' else 'quartalsweise' }}, {{ 'Ist' if einst.versteuerung == 'ist' else 'Soll' }}-Versteuerung{{ ', mit Dauerfristverlängerung' if einst.dauerfrist }}.</p>
 
 <form method="get" action="/ustva" class="karte zeitraum-wahl keindruck">
   <div>
@@ -42,13 +43,13 @@
   </div>
   <div class="karte">
     <div class="etikett">Abgeben und zahlen bis</div>
-    <div class="zahl">{{ zr.frist.isoformat() | datum }}</div>
-    <div class="etikett">Mit Dauerfristverlängerung einen Monat später.</div>
+    <div class="zahl">{{ va.frist.isoformat() | datum }}</div>
+    <div class="etikett">{{ 'Mit Dauerfristverlängerung.' if einst.dauerfrist else 'Ohne Dauerfristverlängerung (siehe Einstellungen).' }}</div>
   </div>
   <div class="karte">
     <div class="etikett">Berücksichtigte Buchungen</div>
     <div class="zahl">{{ va.anzahl_buchungen }}</div>
-    <div class="etikett">freigegeben, Belegdatum im Zeitraum</div>
+    <div class="etikett">freigegeben, Buchungsdatum im Zeitraum</div>
   </div>
 </div>
 
@@ -112,6 +113,6 @@
   <p class="leise" style="margin:4px 0 0">Später soll das Programm die Voranmeldung selbst übermitteln (über die ELSTER-Schnittstelle ERiC mit deinem ELSTER-Zertifikat). Bis dahin: abtippen, in ELSTER prüfen, absenden.</p>
 </div>
 
-<p class="leise klein">Annahmen: Soll-Versteuerung (maßgeblich ist das Rechnungsdatum, nicht der Zahlungseingang). Kennzahlen nach dem amtlichen Vordruck 2026.
+<p class="leise klein">Annahmen: {{ 'Ist-Versteuerung (Umsätze nach Zahlungseingang)' if einst.versteuerung == 'ist' else 'Soll-Versteuerung (maßgeblich ist das Rechnungsdatum, nicht der Zahlungseingang)' }}. Reverse-Charge, innergemeinschaftliche Erwerbe und Lieferungen werden über ihre Steuerschlüssel bzw. Erlöskonten automatisch zugeordnet. Kennzahlen nach dem amtlichen Vordruck 2026.
 Keine Steuerberatung, bitte bei Unsicherheiten mit der Steuerberatung abstimmen.</p>
 {% endblock %}

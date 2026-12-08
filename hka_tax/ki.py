@@ -370,11 +370,12 @@ def zu_erkannt(roh: dict) -> tuple[Erkannt, KiVorschlag]:
 
     waehrung = (roh.get("waehrung") or "EUR").upper()
     if waehrung not in ("EUR", "€", ""):
-        e.hinweise.append(f"Rechnung in {waehrung}: Betrag bitte in Euro umrechnen (Kurs am Rechnungstag).")
+        e.hinweise.append(f"Rechnung in {waehrung}: Unter „Belegdaten korrigieren“ → Sonderfälle "
+                          "Währung, Betrag und Kurs eintragen, dann rechnet das Programm in Euro um.")
     if roh.get("reverse_charge"):
         e.steuersatz = 0
-        e.hinweise.append("Reverse-Charge (§ 13b UStG): Du schuldest die Umsatzsteuer. "
-                          "Diese Version bucht das noch nicht automatisch.")
+        e.hinweise.append("Auf der Rechnung steht Reverse-Charge (§ 13b UStG): Du schuldest die Umsatzsteuer. "
+                          "Das Programm bucht Vorsteuer und Umsatzsteuer dafür automatisch.")
     elif e.ust_id and not e.ust_id.startswith("DE"):
         e.hinweise.append(f"Ausländische USt-IdNr. ({e.ust_id}): prüfen, ob Reverse-Charge (§ 13b UStG) gilt.")
     if e.brutto_cent and e.netto_cent is not None and e.steuer_cent is not None:
