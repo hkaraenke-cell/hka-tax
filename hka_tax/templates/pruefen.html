@@ -33,8 +33,9 @@ Freigegebene Buchungen stehen fest im Journal.</p>
       <h3>{{ v.partner }}</h3>
       <div class="meta">
         {{ v.datum | datum }} · Beleg {{ v.belegnr }} ·
-        {% if not v.aus_bank %}{{ 'Eingangsrechnung' if v.art == 'eingang' else 'Ausgangsrechnung' }} ·{% endif %}
-        {% if not v.aus_bank %}{{ {'offen': 'offen', 'bank': 'per Bank bezahlt', 'kasse': 'bar bezahlt'}[v.zahlungsart] }}{% else %}{{ 'Abgang' if v.art == 'eingang' else 'Eingang' }}{% endif %}
+        {% if v.zeilen_json %}Lohnabrechnung
+        {% elif not v.aus_bank %}{{ 'Eingangsrechnung' if v.art == 'eingang' else 'Ausgangsrechnung' }} ·{% endif %}
+        {% if v.zeilen_json %}{% elif not v.aus_bank %}{{ {'offen': 'offen', 'bank': 'per Bank bezahlt', 'kasse': 'bar bezahlt'}[v.zahlungsart] }}{% else %}{{ 'Abgang' if v.art == 'eingang' else 'Eingang' }}{% endif %}
       </div>
       {% if v.beschreibung %}<div class="meta">{{ v.beschreibung }}</div>{% endif %}
       {% if v.aus_bank %}<div class="meta"><span class="marke">Kontoauszug</span>{% if v.ausgleich_nr %} <span class="marke gruen">gleicht Rechnung {{ v.ausgleich_nr }} vom {{ v.ausgleich_datum | datum }} aus</span>{% endif %}</div>{% endif %}
@@ -42,7 +43,7 @@ Freigegebene Buchungen stehen fest im Journal.</p>
       {% if v.brutto_cent != v.beleg_brutto_cent %}<div class="meta">Teil des Umsatzes über {{ v.beleg_brutto_cent | euro }}</div>{% endif %}
       <div class="meta">
         {% if v.datei %}<a href="/belege/datei/{{ v.datei }}" target="_blank">Beleg ansehen</a> · {% endif %}
-        {% if not v.aus_bank %}<a href="/belege/{{ v.beleg_id }}/bearbeiten">Belegdaten korrigieren</a>{% endif %}
+        {% if v.zeilen_json %}<a href="/lohn?monat={{ v.datum[:7] }}">Zur Lohnabrechnung</a>{% elif not v.aus_bank %}<a href="/belege/{{ v.beleg_id }}/bearbeiten">Belegdaten korrigieren</a>{% endif %}
       </div>
 
       {% set stufe = 'hoch' if v.sicherheit >= 70 else ('mittel' if v.sicherheit >= 50 else 'niedrig') %}
@@ -54,6 +55,9 @@ Freigegebene Buchungen stehen fest im Journal.</p>
     </div>
 
     <div class="buchung">
+      {% if v.zeilen_json %}
+      <div class="kontoname">Lohnbuchung (Splittbuchung). Zum Ändern die Lohnabrechnung löschen und neu erstellen.</div>
+      {% else %}
       <div class="felder">
         <div>
           <label>Soll</label>
@@ -78,6 +82,7 @@ Freigegebene Buchungen stehen fest im Journal.</p>
           <input name="text_{{ v.id }}" value="{{ v.buchungstext }}" maxlength="60">
         </div>
       </div>
+      {% endif %}
 
       {% if v.fehler %}
         <div class="fehler" style="margin:10px 0 0">{{ v.fehler }}</div>

@@ -1,5 +1,6 @@
 """Fachlogik: Belege erfassen, Vorschläge erzeugen, freigeben, Journal."""
 
+import json
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -131,7 +132,7 @@ def beleg_laden(con: sqlite3.Connection, beleg_id: int) -> dict:
     """Beleg mit seinem offenen Vorschlag (nur offene Belege sind änderbar)."""
     r = con.execute(
         "SELECT b.*, v.bu FROM belege b JOIN vorschlaege v ON v.beleg_id = b.id"
-        " WHERE b.id=? AND v.status='offen'"
+        " WHERE b.id=? AND v.status='offen' AND v.zeilen_json IS NULL"
         "   AND NOT EXISTS (SELECT 1 FROM bankumsaetze u WHERE u.beleg_id = b.id)", (beleg_id,)).fetchone()
     if not r:
         raise Fehler("Beleg nicht gefunden oder schon geprüft.")
@@ -256,6 +257,13 @@ def zeilen_berechnen(soll: str, haben: str, bu: str, brutto_cent: int) -> list[Z
     return [z for z in zeilen if z.soll_cent or z.haben_cent]
 
 
+def vorschlag_zeilen(v) -> list[Zeile]:
+    """Journalzeilen eines Vorschlags: fest vorgegeben (Splittbuchung, z. B. Lohn) oder berechnet."""
+    if v["zeilen_json"]:
+        return [Zeile(k, s, h) for k, s, h in json.loads(v["zeilen_json"])]
+    return zeilen_berechnen(v["soll"], v["haben"], v["bu"], v["brutto_cent"])
+
+
 # ---------- Review / Freigabe ----------
 
 def vorschlag_aendern(con: sqlite3.Connection, vid: int, soll: str, haben: str, bu: str, text: str) -> None:
@@ -282,7 +290,7 @@ def freigeben(con: sqlite3.Connection, vid: int) -> int:
     if v["status"] != "offen":
         raise Fehler("Dieser Vorschlag wurde bereits geprüft.")
 
-    zeilen = zeilen_berechnen(v["soll"], v["haben"], v["bu"], v["brutto_cent"])
+    zeilen = vorschlag_zeilen(v)
     nr = con.execute("SELECT COALESCE(MAX(buchungsnr), 0) + 1 FROM buchungen").fetchone()[0]
     con.executemany(
         "INSERT INTO buchungen (buchungsnr, vorschlag_id, datum, belegnr, konto, soll_cent, haben_cent, text)"
@@ -291,8 +299,8 @@ def freigeben(con: sqlite3.Connection, vid: int) -> int:
     )
     con.execute("UPDATE vorschlaege SET status='freigegeben', geprueft_am=datetime('now') WHERE id=?", (vid,))
 
-    if v["ausgleich_beleg_id"] is not None:
-        return nr  # Zahlungsausgleich: nichts zu lernen
+    if v["ausgleich_beleg_id"] is not None or v["zeilen_json"]:
+        return nr  # Zahlungsausgleich bzw. Lohnbuchung: nichts zu lernen
 
     # Lernen: Sachkonto (nicht das Gegenkonto) für diesen Partner merken.
     sachkonto = v["soll"] if v["art"] == "eingang" else v["haben"]
@@ -339,7 +347,7 @@ def offene_vorschlaege(con: sqlite3.Connection) -> list[dict]:
         d = dict(r)
         d["hinweise"] = [h for h in d["hinweise"].split("\n") if h]
         try:
-            d["zeilen"] = zeilen_berechnen(d["soll"], d["haben"], d["bu"], d["brutto_cent"])
+            d["zeilen"] = vorschlag_zeilen(d)
             d["fehler"] = ""
         except Fehler as e:
             d["zeilen"], d["fehler"] = [], str(e)
