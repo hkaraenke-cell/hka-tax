@@ -42,6 +42,27 @@ Für eine leere Testdatenbank: `HKA_TAX_DB=daten/test.db python -m hka_tax`.
 - **Journal**: festgeschriebene Buchungen, CSV-Export.
 - **Übersicht**: offene Vorschläge, gebuchte Vor- und Umsatzsteuer, vorläufige Zahllast.
 
+## Schnittstelle für spätere Anbindungen (z. B. Langdock)
+
+Unter **Allgemein › Schnittstelle**. Standardmäßig **aus**: Dann gibt das Programm über diesen Weg nichts heraus.
+Eingeschaltet ist sie nur auf diesem Rechner erreichbar (`http://127.0.0.1:8000/api/v1`). Für Langdock in der Cloud braucht es später zusätzlich einen gesicherten Tunnel oder Server; das ist bewusst noch nicht eingebaut.
+
+- Anmeldung mit Zugangsschlüssel (`Authorization: Bearer hka_…`), gespeichert in `daten/schnittstelle.json`.
+- Rechte einzeln schaltbar: Belege einreichen, Daten lesen, Vorschläge bearbeiten/ablehnen, Vorschläge freigeben (standardmäßig aus).
+- Jede Anfrage steht im Protokoll auf der Seite.
+- Beschreibung im OpenAPI-Format: `/api/v1/openapi.json` (zum Einrichten einer Integration).
+
+| Anfrage | Zweck |
+|---|---|
+| `GET /status` | Verbindung prüfen |
+| `POST /belege/datei` | Beleg (PDF/Foto) einreichen, wird wie beim Upload ausgelesen |
+| `POST /belege` | Beleg aus Daten anlegen (JSON), optional mit hochgeladener Datei |
+| `GET /vorschlaege` | offene Buchungsvorschläge |
+| `PATCH /vorschlaege/{id}` | Konten, Steuerschlüssel, Text ändern |
+| `POST /vorschlaege/{id}/ablehnen` · `/freigeben` | ablehnen bzw. ins Journal schreiben |
+| `GET /buchungen` | Journal (Filter konto, von, bis) |
+| `GET /ustva` · `/bwa` · `/offene-posten` · `/konten` | Auswertungen |
+
 ## KI-Auslesen mit Claude (optional)
 
 Unter **Allgemein › Einstellungen** einen API-Schlüssel von Anthropic eintragen. Dann:

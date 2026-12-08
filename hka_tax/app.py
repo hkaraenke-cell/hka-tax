@@ -8,6 +8,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -25,6 +26,7 @@ from . import ustva
 from .auslesen import BILD_ENDUNGEN, rechnung_auslesen, text_aus_datei
 from .db import db_pfad, verbinden
 from . import ki
+from . import schnittstelle
 from .skr04 import KONTEN, STEUERSCHLUESSEL, konto_name
 
 HIER = Path(__file__).parent
@@ -502,6 +504,35 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
             except ki.KiFehler as err:
                 return weiter("/einstellungen", fehler=str(err))
         return weiter("/einstellungen", meldung="Einstellungen gespeichert.")
+
+    # ---------- Schnittstelle (für spätere Anbindungen, z. B. Langdock) ----------
+    @app.get("/schnittstelle", response_class=HTMLResponse)
+    def schnittstelle_seite(request: Request):
+        return seite(request, "schnittstelle.html", aktiv="schnittstelle", s=schnittstelle.laden(daten_ordner),
+                     RECHTE=schnittstelle.RECHTE, protokoll=schnittstelle.protokoll(con),
+                     adresse=f"{request.base_url}".rstrip("/") + schnittstelle.PRAEFIX)
+
+    @app.post("/schnittstelle")
+    async def schnittstelle_speichern(request: Request):
+        form = await request.form()
+        s = schnittstelle.laden(daten_ordner)
+        aktion = form.get("aktion", "speichern")
+        if aktion == "neuer_schluessel":
+            s.schluessel = schnittstelle.neuer_schluessel()
+            meldung = "Neuer Zugangsschlüssel erzeugt. Der alte gilt nicht mehr."
+        else:
+            s.aktiv = bool(form.get("aktiv"))
+            for r in schnittstelle.RECHTE:
+                setattr(s, r, bool(form.get(f"recht_{r}")))
+            if s.aktiv and not s.schluessel:
+                s.schluessel = schnittstelle.neuer_schluessel()
+            meldung = "Schnittstelle eingeschaltet." if s.aktiv else "Schnittstelle ist ausgeschaltet."
+        schnittstelle.speichern(daten_ordner, s)
+        return weiter("/schnittstelle", meldung=meldung)
+
+    app.mount(schnittstelle.PRAEFIX, schnittstelle.erstellen(con, daten_ordner, SimpleNamespace(
+        datei_ablegen=datei_ablegen, auslesen=auslesen, vorhandene_datei=vorhandene_datei,
+        ki_vorschlag_fuer=ki_vorschlag_fuer)))
 
     # ---------- Offene Posten ----------
     @app.get("/opos", response_class=HTMLResponse)
