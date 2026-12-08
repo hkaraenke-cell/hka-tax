@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block titel %}{{ w.name or 'Mitarbeiter anlegen' }} · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>{{ w.name if mid else 'Mitarbeiter anlegen' }}</h1>
+<p class="unter">Pflichtfelder sind Name, Beschäftigungsart und Bruttogehalt. Der Rest verbessert die Berechnung und steht auf der Abrechnung.</p>
+
+<form method="post" class="karte">
+  <h2>Person</h2>
+  <div class="felder">
+    <div class="breit"><label for="name">Name</label><input id="name" name="name" value="{{ w.name or '' }}" required placeholder="Vorname Nachname"></div>
+    <div class="breit"><label for="anschrift">Anschrift</label><input id="anschrift" name="anschrift" value="{{ w.anschrift or '' }}" placeholder="Straße, PLZ Ort"></div>
+    <div><label for="personalnr">Personalnummer</label><input id="personalnr" name="personalnr" value="{{ w.personalnr or '' }}"></div>
+    <div><label for="geburtsdatum">Geburtsdatum</label><input id="geburtsdatum" type="date" name="geburtsdatum" value="{{ w.geburtsdatum or '' }}"></div>
+    <div><label for="iban">IBAN für die Auszahlung</label><input id="iban" name="iban" value="{{ w.iban or '' }}"></div>
+    <div><label for="eintritt">Eintritt</label><input id="eintritt" type="date" name="eintritt" value="{{ w.eintritt or '' }}"></div>
+    <div><label for="austritt">Austritt (falls ausgeschieden)</label><input id="austritt" type="date" name="austritt" value="{{ w.austritt or '' }}"></div>
+  </div>
+
+  <h2 style="margin-top:22px">Beschäftigung und Gehalt</h2>
+  <div class="felder">
+    <div class="breit">
+      <label for="art">Art der Beschäftigung</label>
+      <select id="art" name="art">
+        {% for k, t in ARTEN.items() %}<option value="{{ k }}" {{ 'selected' if w.art == k }}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div><label for="brutto">Bruttogehalt im Monat</label><input id="brutto" name="brutto" inputmode="decimal" value="{{ w.brutto or '' }}" placeholder="3.000,00" required></div>
+  </div>
+
+  <h2 style="margin-top:22px">Lohnsteuer</h2>
+  <div class="felder">
+    <div><label for="steuerklasse">Steuerklasse</label>
+      <select id="steuerklasse" name="steuerklasse">{% for s in range(1, 7) %}<option {{ 'selected' if (w.steuerklasse|int) == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label for="kinderfreibetraege">Kinderfreibeträge</label><input id="kinderfreibetraege" name="kinderfreibetraege" inputmode="decimal" value="{{ w.kinderfreibetraege }}"></div>
+    <div><label for="konfession">Kirchensteuer</label>
+      <select id="konfession" name="konfession">
+        {% for k, t in [('', 'keine'), ('ev', 'evangelisch (ev)'), ('rk', 'römisch-katholisch (rk)')] %}<option value="{{ k }}" {{ 'selected' if w.konfession == k }}>{{ t }}</option>{% endfor %}
+      </select></div>
+    <div><label for="steuer_id">Steuer-ID</label><input id="steuer_id" name="steuer_id" value="{{ w.steuer_id or '' }}"></div>
+    <div><label for="bundesland">Bundesland der Betriebsstätte</label>
+      <select id="bundesland" name="bundesland">{% for k, t in BUNDESLAENDER.items() %}<option value="{{ k }}" {{ 'selected' if w.bundesland == k }}>{{ t }}</option>{% endfor %}</select>
+      <div class="kontoname">Bestimmt Kirchensteuersatz (8 oder 9 %) und Pflegeversicherung in Sachsen.</div></div>
+  </div>
+
+  <h2 style="margin-top:22px">Sozialversicherung</h2>
+  <div class="felder">
+    <div><label for="krankenkasse">Krankenkasse</label><input id="krankenkasse" name="krankenkasse" value="{{ w.krankenkasse or '' }}" placeholder="z. B. TK"></div>
+    <div><label for="kv_art">Krankenversicherung</label>
+      <select id="kv_art" name="kv_art">{% for k, t in KV_ARTEN.items() %}<option value="{{ k }}" {{ 'selected' if w.kv_art == k }}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label for="zusatzbeitrag">Zusatzbeitrag der Kasse in %</label><input id="zusatzbeitrag" name="zusatzbeitrag" inputmode="decimal" value="{{ w.zusatzbeitrag }}">
+      <div class="kontoname">Durchschnitt 2026: 2,9 %</div></div>
+    <div><label for="sv_nummer">Sozialversicherungsnummer</label><input id="sv_nummer" name="sv_nummer" value="{{ w.sv_nummer or '' }}"></div>
+    <div><label><input type="checkbox" name="rv_pflicht" value="1" {{ 'checked' if w.rv_pflicht in (1, '1', 'on') }}> rentenversicherungspflichtig</label>
+      <div class="kontoname">Beim Minijob: nicht befreit, zahlt 3,6 % selbst.</div></div>
+    <div><label><input type="checkbox" name="av_pflicht" value="1" {{ 'checked' if w.av_pflicht in (1, '1', 'on') }}> arbeitslosenversicherungspflichtig</label></div>
+    <div><label><input type="checkbox" name="hat_kinder" value="1" {{ 'checked' if w.hat_kinder in (1, '1', 'on') }}> hat Kinder (keine Kinderlosen-Pflegezuschlag)</label></div>
+    <div><label for="kinder_unter_25">Kinder unter 25 Jahren</label><input id="kinder_unter_25" name="kinder_unter_25" inputmode="numeric" value="{{ w.kinder_unter_25 }}">
+      <div class="kontoname">Ab dem 2. Kind sinkt der Pflegebeitrag.</div></div>
+    <div><label for="u1_satz">Umlage U1 in %</label><input id="u1_satz" name="u1_satz" inputmode="decimal" value="{{ w.u1_satz }}">
+      <div class="kontoname">Satz der Krankenkasse, 0 bei mehr als 30 Mitarbeitern.</div></div>
+    <div><label for="u2_satz">Umlage U2 in %</label><input id="u2_satz" name="u2_satz" inputmode="decimal" value="{{ w.u2_satz }}"></div>
+  </div>
+
+  <h2 style="margin-top:22px">Private oder freiwillige Krankenversicherung</h2>
+  <p class="unter">Nur ausfüllen, wenn die Person die Kranken- und Pflegeversicherung selbst zahlt, z. B. als Gesellschafter-Geschäftsführer.</p>
+  <div class="felder">
+    <div><label for="pkv_beitrag">Monatsbeitrag Basis-KV und PV</label><input id="pkv_beitrag" name="pkv_beitrag" inputmode="decimal" value="{{ w.pkv_beitrag or '' }}" placeholder="0,00">
+      <div class="kontoname">Nur bei privater Versicherung, für die Lohnsteuer.</div></div>
+    <div><label for="kv_zuschuss">Arbeitgeberzuschuss im Monat (steuerfrei)</label><input id="kv_zuschuss" name="kv_zuschuss" inputmode="decimal" value="{{ w.kv_zuschuss or '' }}" placeholder="0,00">
+      <div class="kontoname">Wird mit dem Gehalt ausgezahlt.</div></div>
+  </div>
+
+  <div class="aktionen" style="margin:20px 0 0">
+    <button class="primaer" type="submit">Speichern</button>
+    <a class="knopf" href="/lohn/mitarbeiter">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

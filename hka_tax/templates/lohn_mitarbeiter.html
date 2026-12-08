@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titel %}Mitarbeiter · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Mitarbeiter</h1>
+<p class="unter">Stammdaten für die Lohnabrechnung: Steuerklasse, Krankenkasse, Gehalt. Die Werte stehen auf der Lohnsteuerbescheinigung (ELStAM) bzw. kommen von der Krankenkasse.</p>
+<div class="aktionen"><a class="knopf primaer" href="/lohn/mitarbeiter/neu">Mitarbeiter anlegen</a></div>
+
+{% if not liste %}
+  <div class="karte leer">Noch keine Mitarbeiter angelegt.</div>
+{% else %}
+<div class="karte tabelle-scroll">
+<table>
+  <tr><th>Name</th><th>Beschäftigung</th><th>Steuerklasse</th><th>Krankenkasse</th><th class="zahl-z">Brutto im Monat</th><th></th></tr>
+  {% for m in liste %}
+  <tr>
+    <td><a href="/lohn/mitarbeiter/{{ m.id }}">{{ m.name }}</a>{% if m.austritt %} <span class="marke">ausgetreten {{ m.austritt | datum }}</span>{% endif %}</td>
+    <td>{{ ARTEN[m.art] }}</td>
+    <td>{{ m.steuerklasse if m.art != 'minijob' else 'pauschal' }}</td>
+    <td>{{ m.krankenkasse or ('Minijob-Zentrale' if m.art == 'minijob' else '–') }}</td>
+    <td class="zahl-z">{{ m.brutto_cent | euro }}</td>
+    <td><a href="/lohn/mitarbeiter/{{ m.id }}">Bearbeiten</a></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
+{% endblock %}
