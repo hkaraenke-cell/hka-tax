@@ -104,6 +104,11 @@ def _migrieren(con: sqlite3.Connection) -> None:
         # Gesetzt, wenn bewusst kein eigener Beleg nötig ist (z. B. Bankgebühren laut Kontoauszug).
         con.execute("ALTER TABLE belege ADD COLUMN ohne_beleg_grund TEXT")
         con.commit()
+    buchungen = {r["name"] for r in con.execute("PRAGMA table_info(buchungen)")}
+    if "storno_zu" not in buchungen:
+        # Bei Stornobuchungen: Nummer der Buchung, die damit rückgängig gemacht wird.
+        con.execute("ALTER TABLE buchungen ADD COLUMN storno_zu INTEGER")
+        con.commit()
 
     from . import lohn
     lohn.einrichten(con)

@@ -303,6 +303,35 @@ def freigeben(con: sqlite3.Connection, vid: int) -> int:
     return nr
 
 
+def stornieren(con: sqlite3.Connection, nr: int) -> int:
+    """Macht eine Journalbuchung rückgängig (Storno). Gibt die Nummer der Stornobuchung zurück.
+
+    Nach GoBD wird nichts gelöscht: Es entsteht eine Gegenbuchung mit vertauschten
+    Soll-/Haben-Seiten. Der Vorschlag geht zurück nach „Prüfen & freigeben“, damit er
+    korrigiert und neu freigegeben oder abgelehnt werden kann.
+
+    ANNAHME: Die Stornobuchung bekommt das Datum der Originalbuchung, damit sich
+    Monat, BWA und UStVA dieses Zeitraums wieder ausgleichen. Wurde die UStVA für
+    diesen Monat schon abgegeben, muss sie berichtigt werden.
+    """
+    zeilen = con.execute("SELECT * FROM buchungen WHERE buchungsnr=? ORDER BY id", (nr,)).fetchall()
+    if not zeilen:
+        raise Fehler(f"Buchung {nr} gibt es nicht.")
+    if zeilen[0]["storno_zu"] is not None:
+        raise Fehler(f"Buchung {nr} ist selbst ein Storno und kann nicht storniert werden.")
+    if con.execute("SELECT 1 FROM buchungen WHERE storno_zu=?", (nr,)).fetchone():
+        raise Fehler(f"Buchung {nr} wurde bereits storniert.")
+    neu = con.execute("SELECT COALESCE(MAX(buchungsnr), 0) + 1 FROM buchungen").fetchone()[0]
+    con.executemany(
+        "INSERT INTO buchungen (buchungsnr, vorschlag_id, datum, belegnr, konto, soll_cent, haben_cent, text, storno_zu)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
+        [(neu, z["vorschlag_id"], z["datum"], z["belegnr"], z["konto"], z["haben_cent"], z["soll_cent"],
+          f"Storno zu Nr. {nr}: {z['text']}"[:120], nr) for z in zeilen],
+    )
+    con.execute("UPDATE vorschlaege SET status='offen', geprueft_am=NULL WHERE id=?", (zeilen[0]["vorschlag_id"],))
+    return neu
+
+
 def ablehnen(con: sqlite3.Connection, vid: int) -> None:
     n = con.execute(
         "UPDATE vorschlaege SET status='abgelehnt', geprueft_am=datetime('now') WHERE id=? AND status='offen'",
@@ -351,10 +380,12 @@ def journal(con: sqlite3.Connection, konto: str = "", von: str = "", bis: str = 
         bed.append("buchungsnr IN (SELECT buchungsnr FROM buchungen WHERE konto = ?)"); werte.append(konto)
     wo = f" WHERE {' AND '.join(bed)}" if bed else ""
     rows = con.execute(f"SELECT * FROM buchungen{wo} ORDER BY buchungsnr DESC, id", werte).fetchall()
+    storniert = dict(con.execute("SELECT storno_zu, buchungsnr FROM buchungen WHERE storno_zu IS NOT NULL").fetchall())
     gruppen: dict[int, dict] = {}
     for r in rows:
         g = gruppen.setdefault(r["buchungsnr"], {
-            "nr": r["buchungsnr"], "datum": r["datum"], "belegnr": r["belegnr"], "text": r["text"], "zeilen": []})
+            "nr": r["buchungsnr"], "datum": r["datum"], "belegnr": r["belegnr"], "text": r["text"], "zeilen": [],
+            "storno_zu": r["storno_zu"], "storniert_durch": storniert.get(r["buchungsnr"])})
         g["zeilen"].append(dict(r))
     return list(gruppen.values())
 

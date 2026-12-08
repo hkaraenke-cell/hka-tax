@@ -400,6 +400,17 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
         return seite(request, "journal.html", buchungen=buchungen, aktiv="journal", konto=konto, von=von, bis=bis,
                      summe=summe, konten=bh.gebuchte_konten(con), csv_q=q, gefiltert=bool(q))
 
+    @app.post("/journal/{nr}/stornieren")
+    def journal_stornieren(request: Request, nr: int):
+        try:
+            neu = bh.stornieren(con, nr)
+            con.commit()
+        except bh.Fehler as e:
+            con.rollback()
+            return weiter("/journal", fehler=str(e))
+        return weiter("/journal", meldung=f"Buchung {nr} storniert (Gegenbuchung Nr. {neu}). "
+                      "Der Beleg liegt wieder unter „Prüfen & freigeben“: korrigieren und neu freigeben oder ablehnen.")
+
     @app.get("/journal.csv")
     def journal_csv(konto: str = "", von: str = "", bis: str = "", zeitraum: str = ""):
         konto, von, bis = journal_filter(konto, von, bis, zeitraum)
