@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block inhalt %}
+<h1>Suche</h1>
+{% if not such_q %}
+<p class="unter">Suchen Sie oben nach Belegnummer, Geschäftspartner, Text, Konto oder Betrag (z. B. „Telekom“, „4711“, „6805“ oder „59,49“).</p>
+{% else %}
+<p class="unter">Ergebnisse für „{{ such_q }}“</p>
+<div class="suche-treffer">
+  {% if not (belege or konten or buchungen) %}
+  <div class="karte"><p class="leer" style="margin:0">Nichts gefunden. Versuchen Sie einen kürzeren Begriff.</p></div>
+  {% endif %}
+
+  {% if belege %}
+  <section class="karte" style="margin-bottom:20px">
+    <h2>Belege ({{ belege | length }})</h2>
+    <div class="tabelle-scroll"><table>
+      <tr><th>Datum</th><th>Beleg</th><th>Partner</th><th class="zahl-z">Betrag</th><th>Status</th><th></th></tr>
+      {% for b in belege %}
+      <tr>
+        <td>{{ b.datum | datum }}</td>
+        <td>{{ b.belegnr }}</td>
+        <td>{{ b.partner }}<span class="erklaerung">{{ b.beschreibung }}</span></td>
+        <td class="zahl-z">{{ b.brutto_cent | euro }}</td>
+        <td>{{ {'offen': 'wartet auf Freigabe', 'freigegeben': 'gebucht', 'abgelehnt': 'abgelehnt'}.get(b.status, '–') }}</td>
+        <td>
+          {% if b.status == 'offen' %}<a href="/belege/{{ b.id }}/bearbeiten">Bearbeiten</a>{% endif %}
+          {% if b.datei %}<a href="/belege/datei/{{ b.datei }}" target="_blank">Beleg ansehen</a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if konten %}
+  <section class="karte" style="margin-bottom:20px">
+    <h2>Konten ({{ konten | length }})</h2>
+    <table>
+      {% for nr, k in konten %}
+      <tr><td style="width:80px"><b>{{ nr }}</b></td><td>{{ k.name }}</td><td><a href="/journal?konto={{ nr }}">Buchungen ansehen</a></td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endif %}
+
+  {% if buchungen %}
+  <section class="karte">
+    <h2>Buchungen im Journal ({{ buchungen | length }})</h2>
+    <div class="tabelle-scroll"><table>
+      <tr><th>Datum</th><th>Beleg</th><th>Konto</th><th class="zahl-z">Soll</th><th class="zahl-z">Haben</th><th>Text</th></tr>
+      {% for z in buchungen %}
+      <tr>
+        <td>{{ z.datum | datum }}</td><td>{{ z.belegnr }}</td>
+        <td><a href="/journal?konto={{ z.konto }}">{{ z.konto }}</a> <span class="leise">{{ konto_name(z.konto) }}</span></td>
+        <td class="zahl-z">{{ z.soll_cent | euro if z.soll_cent }}</td>
+        <td class="zahl-z">{{ z.haben_cent | euro if z.haben_cent }}</td>
+        <td>{{ z.text }}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

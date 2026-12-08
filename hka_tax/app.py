@@ -31,6 +31,8 @@ from .auslesen import BILD_ENDUNGEN, rechnung_auslesen, text_aus_datei
 from .db import db_pfad, verbinden
 from . import ki
 from . import schnittstelle
+from . import monatsablauf
+from . import navigation as nav
 from .skr04 import KONTEN, STEUERSCHLUESSEL, konto_name
 
 HIER = Path(__file__).parent
@@ -50,12 +52,60 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
     tpl.env.filters["datum"] = lambda iso: f"{iso[8:10]}.{iso[5:7]}.{iso[0:4]}" if iso else ""
     tpl.env.globals.update(KONTEN=KONTEN, STEUERSCHLUESSEL=STEUERSCHLUESSEL, konto_name=konto_name)
 
+    def pfade() -> set[str]:
+        return {r.path for r in app.routes if "GET" in (getattr(r, "methods", None) or ())}
+
+    def zeitraum(request: Request) -> str:
+        """Gewählter Monat (yyyy-mm) aus der Auswahl oben, sonst der Standard (meist Vormonat)."""
+        m = request.cookies.get(nav.COOKIE, "")
+        return m if nav.gueltig(m) else nav.standard_monat(con)
+
     def seite(request: Request, name: str, **ctx):
         ctx.setdefault("meldung", request.query_params.get("meldung", ""))
         ctx.setdefault("fehler", request.query_params.get("fehler", ""))
         ctx["offen_anzahl"] = bh.kennzahlen(con)["offen"]
+        ctx["ohne_beleg_anzahl"] = len(bank.fehlende_belege(con))
         ctx.setdefault("ki_einst", ki.laden(daten_ordner))
+        ctx["nav"] = nav.menue_bauen(pfade() if st.CHAT_AKTIV else pfade() - {"/steuerrecht/chat"})
+        ctx["zr_monat"] = zr = zeitraum(request)
+        ctx["zr_monate"] = nav.monat_auswahl(con, zr)
+        ctx["zr_name"] = nav.monat_name
+        ctx["such_q"] = ctx.get("such_q", "")
         return tpl.TemplateResponse(request, name, ctx)
+
+    @app.get("/zeitraum")
+    def zeitraum_setzen(request: Request, monat: str = "", zurueck: str = "/"):
+        # Nur Pfade innerhalb des Programms als Rücksprung zulassen.
+        if not zurueck.startswith("/") or zurueck.startswith("//"):
+            zurueck = "/"
+        antwort = RedirectResponse(zurueck, status_code=303)
+        if nav.gueltig(monat):
+            antwort.set_cookie(nav.COOKIE, monat, max_age=60 * 60 * 24 * 365, samesite="lax")
+        return antwort
+
+    @app.get("/suche", response_class=HTMLResponse)
+    def suche(request: Request, q: str = ""):
+        q = q.strip()
+        belege, konten, buchungen = [], [], []
+        if q:
+            like = f"%{q}%"
+            try:
+                cent = bh.parse_betrag(q)
+            except bh.Fehler:
+                cent = None
+            belege = [dict(r) for r in con.execute(
+                "SELECT b.id, b.belegnr, b.datum, b.art, b.partner, b.beschreibung, b.brutto_cent, b.datei,"
+                "       v.status FROM belege b LEFT JOIN vorschlaege v ON v.beleg_id = b.id"
+                " WHERE b.partner LIKE ? OR b.belegnr LIKE ? OR b.beschreibung LIKE ? OR b.brutto_cent = ?"
+                " ORDER BY b.datum DESC LIMIT 50", (like, like, like, cent if cent else -1))]
+            ql = q.lower()
+            konten = [(nr, k) for nr, k in KONTEN.items() if nr.startswith(q) or ql in k.name.lower()][:20]
+            buchungen = [dict(r) for r in con.execute(
+                "SELECT datum, belegnr, konto, soll_cent, haben_cent, text FROM buchungen"
+                " WHERE text LIKE ? OR belegnr LIKE ? OR soll_cent = ? OR haben_cent = ?"
+                " ORDER BY datum DESC, id DESC LIMIT 50", (like, like, cent or -1, cent or -1))]
+        return seite(request, "suche.html", aktiv="suche", such_q=q, belege=belege, konten=konten,
+                     buchungen=buchungen)
 
     def weiter(url: str, **params) -> RedirectResponse:
         from urllib.parse import urlencode
@@ -65,12 +115,12 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
     # ---------- Übersicht ----------
     @app.get("/", response_class=HTMLResponse)
     def uebersicht(request: Request, bwa_monat: str = ""):
-        monate = bwa.monate_mit_buchungen(con)
-        if bwa_monat not in monate:
-            bwa_monat = ""
-        return seite(request, "uebersicht.html", k=bh.kennzahlen(con), aktiv="uebersicht",
-                     b=bwa.berechnen(con, bwa_monat or None), bwa_monate=monate,
-                     anteil=bwa.anteil, monat_name=bwa.monat_name, fehlend=bank.fehlende_belege(con))
+        monat = bwa_monat if nav.gueltig(bwa_monat) else zeitraum(request)
+        return seite(request, "uebersicht.html", k=bh.kennzahlen(con), aktiv="uebersicht", monat=monat,
+                     schritte=monatsablauf.schritte(con, monat, festschreibung_da="/festschreibung" in pfade()),
+                     faellig=monatsablauf.faellig(con, monat),
+                     b=bwa.berechnen(con, monat), anteil=bwa.anteil, monat_name=bwa.monat_name,
+                     fehlend=bank.fehlende_belege(con))
 
     @app.post("/belege/{beleg_id}/datei")
     async def beleg_datei_anhaengen(beleg_id: int, datei: UploadFile = File(...)):
@@ -524,6 +574,10 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
     def ustva_seite(request: Request, art: str = "", jahr: str = "", monat: str = "", quartal: str = ""):
         einst = ust.laden(con)
         art = art or einst.zeitraum
+        if not jahr and not monat and not quartal:  # ohne Auswahl: Monat bzw. Quartal aus der Kopfzeile
+            zr_m = zeitraum(request)
+            jahr, monat = zr_m[:4], str(int(zr_m[5:7]))
+            quartal = str((int(monat) - 1) // 3 + 1)
         try:
             zr = ustva.zeitraum_aus(art, jahr, quartal if art == "quartal" else monat)
         except bh.Fehler as e:
