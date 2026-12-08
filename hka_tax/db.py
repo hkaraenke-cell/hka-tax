@@ -110,6 +110,9 @@ def _migrieren(con: sqlite3.Connection) -> None:
         con.execute("ALTER TABLE buchungen ADD COLUMN storno_zu INTEGER")
         con.commit()
 
+    from . import lohn
+    lohn.einrichten(con)
+
     from . import festschreibung
     festschreibung.einrichten(con)  # Sperren fürs Journal (GoBD), nach allen Spalten-Ergänzungen
     con.commit()

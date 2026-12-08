@@ -19,6 +19,7 @@ from . import bank
 from . import buchhaltung as bh
 from . import bwa
 from . import festschreibung as fs
+from . import lohn_routen
 from . import opos
 from . import ustva
 from .auslesen import BILD_ENDUNGEN, rechnung_auslesen, text_aus_datei
@@ -513,6 +514,9 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
     @app.get("/konten", response_class=HTMLResponse)
     def konten(request: Request):
         return seite(request, "konten.html", aktiv="konten")
+
+    # ---------- Lohn ----------
+    lohn_routen.einbinden(app, con, seite, weiter, beleg_ordner)
 
     # ---------- Beispieldaten ----------
     @app.post("/beispieldaten")
