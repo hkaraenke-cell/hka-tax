@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block titel %}{{ 'Bilanz' if ansicht == 'bilanz' else 'Gewinn- und Verlustrechnung' }} · HKA Tax{% endblock %}
+{% block inhalt %}
+{% macro posten_zeile(p) %}
+  <tr class="{{ p.art }}">
+    <td>
+      {% if p.konten %}
+      <details class="konten-auf">
+        <summary>{{ p.name }}</summary>
+        <table class="konten-liste">
+          {% for k in p.konten %}
+          <tr><td>{% if k.konto and k.konto != 'USt' %}<a href="/journal?konto={{ k.konto }}&bis={{ a.stichtag }}">{{ k.konto }}</a> {% endif %}{{ k.name }}</td>
+              <td class="zahl-z {{ 'minus' if k.betrag < 0 }}">{{ k.betrag | euro }}</td></tr>
+          {% endfor %}
+        </table>
+      </details>
+      {% else %}{{ p.name }}{% endif %}
+      {% if p.erklaerung %}<span class="erklaerung">{{ p.erklaerung }}</span>{% endif %}
+    </td>
+    <td class="zahl-z {{ 'minus' if p.betrag < 0 }}">{{ p.betrag | euro }}</td>
+  </tr>
+{% endmacro %}
+
+<h1>{{ 'Bilanz' if ansicht == 'bilanz' else 'Gewinn- und Verlustrechnung' }}</h1>
+<p class="unter">
+  {% if ansicht == 'bilanz' %}Stand zum {{ a.stichtag_text }}{% else %}Geschäftsjahr {{ a.jahr }}, Zeitraum {{ a.zeitraum }}{% endif %}
+  · {{ a.rechnungslegung_name }} · vorläufig, aus den freigegebenen Buchungen
+</p>
+
+<form method="get" action="/jahresabschluss/{{ ansicht }}" class="karte zeitraum-wahl keindruck">
+  <div>
+    <label for="rl">Rechnungslegung</label>
+    <select id="rl" name="rl" onchange="this.form.submit()">
+      {% for key, name in RECHNUNGSLEGUNGEN.items() %}<option value="{{ key }}" {{ 'selected' if key == a.rechnungslegung }}>{{ name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="monat">Stand Ende</label>
+    <select id="monat" name="monat" onchange="this.form.submit()">
+      {% for m in monate %}<option value="{{ m }}" {{ 'selected' if m == monat }}>{{ monat_name(m) }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="umschalter ansicht-wahl">
+    <a class="knopf {{ 'primaer' if ansicht == 'bilanz' }}" href="/jahresabschluss/bilanz?{{ q }}">Bilanz</a>
+    <a class="knopf {{ 'primaer' if ansicht == 'guv' }}" href="/jahresabschluss/guv?{{ q }}">GuV</a>
+  </div>
+  <noscript><div><button type="submit" class="primaer">Anzeigen</button></div></noscript>
+</form>
+
+{% for h in a.hinweise %}<div class="hinweis gross">{{ h }}</div>{% endfor %}
+
+{% if not a.hat_daten %}
+<div class="karte"><p class="leer" style="padding:28px 12px">Bis zu diesem Stichtag gibt es noch keine freigegebenen Buchungen. Sobald Sie Buchungen freigeben, entstehen hier Bilanz und GuV.</p></div>
+{% else %}
+
+<div class="raster">
+  <div class="karte">
+    <div class="etikett">{{ 'Jahresüberschuss' if a.jahresergebnis >= 0 else 'Jahresfehlbetrag' }} {{ a.zeitraum }}</div>
+    <div class="zahl {{ 'erstattung' if a.jahresergebnis >= 0 else 'zahllast' }}">{{ a.jahresergebnis | euro }}</div>
+  </div>
+  <div class="karte">
+    <div class="etikett">Bilanzsumme zum {{ a.stichtag_text }}</div>
+    <div class="zahl">{{ a.summe_aktiva | euro }}</div>
+    <div class="etikett" style="margin-top:6px">{% if a.ausgeglichen %}✓ Aktiva und Passiva stimmen überein{% else %}<span class="minus-text">Aktiva und Passiva weichen um {{ (a.summe_aktiva - a.summe_passiva) | euro }} ab</span>{% endif %}</div>
+  </div>
+  {% if ueberleitung %}
+  <div class="karte">
+    <div class="etikett">Steuerliches Ergebnis (Überleitung)</div>
+    <div class="zahl">{{ ueberleitung.steuerrecht | euro }}</div>
+    <div class="etikett" style="margin-top:6px">Handelsrecht {{ ueberleitung.handelsrecht | euro }}, Abweichungen {{ ueberleitung.differenz | euro }}</div>
+  </div>
+  {% endif %}
+</div>
+
+{% if ansicht == 'bilanz' %}
+<div class="bilanz-raster">
+  {% for titel, seite, summe in [("Aktiva", a.aktiva, a.summe_aktiva), ("Passiva", a.passiva, a.summe_passiva)] %}
+  <section class="karte">
+    <h2>{{ titel }}</h2>
+    <table class="bwa abschluss">
+      {% for g in seite %}
+      <tr class="gruppe"><td>{{ g.name }}</td><td class="zahl-z">{{ g.summe | euro }}</td></tr>
+      {% for p in g.posten %}{{ posten_zeile(p) }}{% endfor %}
+      {% endfor %}
+      <tr class="ergebnis"><td>Summe {{ titel }}</td><td class="zahl-z">{{ summe | euro }}</td></tr>
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="karte">
+  <h2>GuV nach dem Gesamtkostenverfahren</h2>
+  <table class="bwa abschluss">
+    {% for p in a.guv %}{{ posten_zeile(p) }}{% endfor %}
+  </table>
+  <p class="etikett">Aufwendungen und Erträge jeweils als positive Beträge, Zwischensummen mit Vorzeichen.</p>
+</section>
+{% endif %}
+
+{% if a.abweichungen %}
+<section class="karte" style="margin-top:20px">
+  <h2>Steuerliche Abweichungen{{ ' (in dieser Sicht enthalten)' if a.rechnungslegung == 'steuerrecht' else ' (nicht enthalten)' }}</h2>
+  <div class="tabelle-scroll"><table>
+    <tr><th>Datum</th><th>Konto</th><th>Text</th><th class="zahl-z">Soll</th><th class="zahl-z">Haben</th></tr>
+    {% for x in a.abweichungen %}
+    <tr><td>{{ x.datum | datum }}</td><td>{{ x.konto }} {{ konto_name(x.konto) }}</td><td>{{ x.text }}</td>
+        <td class="zahl-z">{{ x.soll_cent | euro if x.soll_cent }}</td><td class="zahl-z">{{ x.haben_cent | euro if x.haben_cent }}</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+<details class="karte" style="margin-top:20px">
+  <summary>Wie wird gerechnet?</summary>
+  <p class="etikett">Gliederung angelehnt an § 266 HGB (Bilanz, verkürzt) und § 275 Abs. 2 HGB (GuV, Gesamtkostenverfahren).
+    Zuordnung nach SKR04-Kontenbereichen (Annahme, bitte mit der Steuerberatung abgleichen): Anlagevermögen 0000–0999,
+    Vorräte 1000–1199, Forderungen 1200–1499, Wertpapiere 1500–1599, Kasse und Bank 1600–1899, Eigenkapital 2000–2999,
+    Rückstellungen 3000–3099, Verbindlichkeiten 3100–3899, Rechnungsabgrenzung 1900–1999 bzw. 3900–3999, Erfolgskonten 4000–7999.
+    Vorsteuer und Umsatzsteuer werden miteinander verrechnet. Ein Bankkonto im Minus steht bei den Verbindlichkeiten.
+    Ergebnisse der Vorjahre stehen als Gewinn-/Verlustvortrag, bis sie umgebucht sind.</p>
+  <p class="etikett"><strong>Handelsrecht</strong> zeigt die Buchhaltung, wie sie gebucht ist. <strong>Steuerrecht</strong> rechnet zusätzlich die
+    steuerlichen Abweichungen ein, die später aus der Kategorie Steuerrecht kommen. <strong>Einheitsbilanz</strong> ist eine Bilanz für beide Zwecke
+    und geht nur, solange es keine Abweichungen gibt.</p>
+  <p class="etikett">Unterjährig fehlen Abschlussbuchungen wie Abschreibungen, Rückstellungen, Abgrenzungen und Ertragsteuern, soweit sie nicht gebucht sind.
+    Der Stand ist daher eine Orientierung und noch kein fertiger Jahresabschluss.</p>
+</details>
+{% endif %}
+{% endblock %}

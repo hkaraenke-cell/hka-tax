@@ -261,3 +261,17 @@ tr.storniert td { color: var(--leise); }
 tr.storniert td .marke { color: inherit; }
 tr.storniert td .marke.rot { color: var(--rot); }
 td.zahl-z .erklaerung { display: block; font-size: 12px; font-weight: 400; color: var(--leise); }
+
+/* Jahresabschluss */
+.bilanz-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.bilanz-raster h2 { margin-top: 0; }
+table.abschluss { min-width: 0; width: 100%; }
+table.abschluss tr.gruppe td { font-weight: 650; padding-top: 14px; border-bottom: 1px solid var(--linie); }
+table.abschluss tr.posten td:first-child { padding-left: 18px; }
+table.abschluss details.konten-auf { margin: 0; }
+table.abschluss details.konten-auf summary { font-weight: 400; }
+table.konten-liste { margin: 6px 0 2px; font-size: 13px; }
+table.konten-liste td { padding: 3px 8px; color: var(--leise); border: 0; }
+.ansicht-wahl { align-self: end; }
+.ansicht-wahl .knopf { text-decoration: none; }
+@media (max-width: 820px) { .bilanz-raster { grid-template-columns: 1fr; } }

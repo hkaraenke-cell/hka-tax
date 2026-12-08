@@ -19,11 +19,17 @@ KONTEN: dict[str, Konto] = {
     k.nr: k
     for k in [
         # Anlage-/Umlaufvermögen
+        Konto("0650", "Büroeinrichtung", "aktiv"),
         Konto("1200", "Forderungen aus Lieferungen und Leistungen", "aktiv"),
         Konto("1401", "Abziehbare Vorsteuer 7 %", "steuer"),
         Konto("1406", "Abziehbare Vorsteuer 19 %", "steuer"),
         Konto("1600", "Kasse", "aktiv"),
         Konto("1800", "Bank", "aktiv"),
+        # Eigenkapital, Rückstellungen
+        Konto("2900", "Gezeichnetes Kapital", "passiv"),
+        Konto("2970", "Gewinnvortrag vor Verwendung", "passiv"),
+        Konto("2978", "Verlustvortrag vor Verwendung", "passiv"),
+        Konto("3095", "Rückstellungen für Abschluss- und Prüfungskosten", "passiv"),
         # Verbindlichkeiten
         Konto("3300", "Verbindlichkeiten aus Lieferungen und Leistungen", "passiv"),
         Konto("3500", "Sonstige Verbindlichkeiten", "passiv"),
