@@ -470,6 +470,11 @@ def abrechnung_loeschen(con: sqlite3.Connection, lid: int) -> None:
         raise bh.Fehler("Lohnabrechnung nicht gefunden.")
     if r["status"] == "freigegeben":
         raise bh.Fehler("Die Lohnbuchung ist schon freigegeben und steht im Journal. Löschen geht nicht mehr.")
+    if r["beleg_id"] and con.execute(
+            "SELECT 1 FROM buchungen b JOIN vorschlaege v ON v.id = b.vorschlag_id WHERE v.beleg_id=?",
+            (r["beleg_id"],)).fetchone():
+        raise bh.Fehler("Diese Lohnbuchung war schon im Journal und wurde storniert. Bitte unter „Prüfen & freigeben“ "
+                        "korrigieren und neu freigeben oder ablehnen, statt die Abrechnung zu löschen.")
     con.execute("DELETE FROM lohnabrechnungen WHERE id=?", (lid,))
     if r["beleg_id"]:
         con.execute("DELETE FROM vorschlaege WHERE beleg_id=?", (r["beleg_id"],))

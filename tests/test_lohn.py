@@ -139,3 +139,20 @@ def test_fehleingabe_mitarbeiter(tmp_path):
     r = c.post("/lohn/mitarbeiter/neu", data=dict(name="X", art="angestellt", brutto="", bundesland="NW",
                                                   kv_art="gesetzlich"))
     assert "Bruttogehalt" in r.text and 'value="X"' in r.text
+
+
+def test_stornierte_lohnbuchung_nicht_loeschbar():
+    from hka_tax import buchhaltung as bh, lohn
+    from hka_tax.db import verbinden
+    con = verbinden(":memory:")
+    daten = {k: v for k, v in mitarbeiter().items() if k != "id"}
+    mid = lohn.mitarbeiter_speichern(con, daten)
+    lid = lohn.abrechnung_anlegen(con, mid, "2026-11", None, pdf_erzeugen=lambda *a, **k: None)
+    beleg_id = con.execute("SELECT beleg_id FROM lohnabrechnungen WHERE id=?", (lid,)).fetchone()[0]
+    vid = con.execute("SELECT id FROM vorschlaege WHERE beleg_id=?", (beleg_id,)).fetchone()[0]
+    nr = bh.freigeben(con, vid)
+    bh.stornieren(con, nr)
+    con.commit()
+    import pytest
+    with pytest.raises(bh.Fehler, match="storniert"):
+        lohn.abrechnung_loeschen(con, lid)
