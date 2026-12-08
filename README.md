@@ -58,6 +58,17 @@ Schlüssel anlegen: auf console.anthropic.com ein Konto anlegen, unter *Billing*
 Kosten: grob 3–6 Cent je Beleg mit Claude Opus 5.5 (Standard), etwa die Hälfte mit Sonnet 5.5, unter 1 Cent mit Haiku 5.5. Die Einstellungsseite zeigt eine Schätzung des bisherigen Verbrauchs.
 Datenschutz: Die Belegdatei bzw. die Bankumsätze werden dafür an Anthropic übertragen.
 
+## Lohn (erste Version, bitte von einem Lohnprofi prüfen lassen)
+
+Menü-Gruppe **Lohn**:
+
+- **Mitarbeiter**: Stammdaten (Steuerklasse, Kinderfreibeträge, Kirchensteuer, Krankenkasse und Zusatzbeitrag, Bruttogehalt). Arten: sozialversicherungspflichtig, Minijob (bis 603 €), Gesellschafter-Geschäftsführer (SV-frei, private oder freiwillige KV mit steuerfreiem Zuschuss).
+- **Lohnabrechnung**: Monat wählen, Vorschau prüfen, abrechnen. Je Mitarbeiter entsteht eine Lohnabrechnung als PDF (hängt als Beleg an der Buchung) und eine Lohnbuchung nach SKR04 unter „Prüfen & freigeben“ (6020/6024/6035 an 3720/3730/3740, Arbeitgeberanteile 6110).
+- **Lohnsteuer & SV-Beiträge**: Werte der Lohnsteuer-Anmeldung zum Abtippen in ELSTER (Kz 86, 42, 49, 61, 62, 83) und Beiträge je Krankenkasse bzw. Minijob-Zentrale mit Fälligkeiten.
+
+Rechenwerte 2026: Lohnsteuer nach dem amtlichen Programmablaufplan 2026 (`hka_tax/lohnsteuer.py`), Beitragsbemessungsgrenzen KV/PV 5.812,50 € und RV/ALV 8.450 € im Monat, Insolvenzgeldumlage 0,15 %, Minijob-Grenze 603 €, Übergangsbereich bis 2.000 €.
+Annahmen und Grenzen stehen oben in `hka_tax/lohn.py` (u. a. keine Einmalzahlungen, Sachbezüge, Teilmonate). Elektronische Meldungen (DEÜV, Beitragsnachweise, Lohnsteuer-Anmeldung über ELSTER) gibt es noch nicht.
+
 ## Steuerrecht (Menü-Gruppe „Steuerrecht“)
 
 Eigenes kleines Journal für alles, was steuerlich von der Buchhaltung abweicht. Die Buchhaltung selbst bleibt unverändert.

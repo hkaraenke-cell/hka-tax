@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titel %}Lohnabrechnung · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Lohnabrechnung</h1>
+<p class="unter">Monat wählen, Gehälter prüfen, abrechnen. Das Programm erstellt je Mitarbeiter eine Lohnabrechnung als PDF und legt die Lohnbuchung unter „Prüfen &amp; freigeben“ vor.</p>
+<div class="hinweis gross">{{ HINWEIS_PROFI }}</div>
+
+<form method="get" action="/lohn" class="karte zeitraum-wahl keindruck">
+  <div>
+    <label for="monat">Abrechnungsmonat</label>
+    <select id="monat" name="monat" onchange="this.form.submit()">
+      {% for m in monate %}<option value="{{ m }}" {{ 'selected' if m == monat }}>{{ monat_name(m) }}</option>{% endfor %}
+    </select>
+  </div>
+  <div><button type="submit">Anzeigen</button></div>
+</form>
+
+{% if not gibt_mitarbeiter %}
+  <div class="karte leer">Noch keine Mitarbeiter angelegt.<br><br><a class="knopf primaer" href="/lohn/mitarbeiter/neu">Mitarbeiter anlegen</a></div>
+{% endif %}
+
+{% if offen %}
+<form method="post" action="/lohn/abrechnen" class="karte" style="margin-top:16px">
+  <input type="hidden" name="monat" value="{{ monat }}">
+  <h2>Noch abzurechnen für {{ monat_name(monat) }}</h2>
+  <p class="unter">Das Bruttogehalt kommt aus den Stammdaten und lässt sich hier für diesen Monat ändern. Die Spalten rechts sind eine Vorschau.</p>
+  <div class="tabelle-scroll">
+  <table>
+    <tr><th></th><th>Mitarbeiter</th><th class="zahl-z">Brutto</th><th class="zahl-z">Steuern</th><th class="zahl-z">SV Arbeitnehmer</th><th class="zahl-z">Auszahlung</th><th class="zahl-z">Kosten Firma</th></tr>
+    {% for m in offen %}
+    <tr>
+      <td><input type="checkbox" name="auswahl" value="{{ m.id }}" checked aria-label="Abrechnen" style="width:18px;height:18px"></td>
+      <td><a href="/lohn/mitarbeiter/{{ m.id }}">{{ m.name }}</a><div class="etikett">{{ ARTEN[m.art] }}</div></td>
+      <td class="zahl-z"><input name="brutto_{{ m.id }}" value="{{ (m.brutto_cent | euro).replace(' €', '') }}" inputmode="decimal" style="max-width:120px;text-align:right"></td>
+      {% if m.vorschau %}
+      <td class="zahl-z">{{ (m.vorschau.steuern_an or m.vorschau.pausch_steuer) | euro }}</td>
+      <td class="zahl-z">{{ m.vorschau.sv_an | euro }}</td>
+      <td class="zahl-z"><strong>{{ m.vorschau.auszahlung | euro }}</strong></td>
+      <td class="zahl-z">{{ m.vorschau.gesamtkosten | euro }}</td>
+      {% else %}<td colspan="4" class="fehler">{{ m.fehler }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <div class="aktionen" style="margin:14px 0 0"><button class="primaer" type="submit">Ausgewählte abrechnen</button></div>
+</form>
+{% endif %}
+
+{% if fertig %}
+<div class="karte tabelle-scroll" style="margin-top:16px">
+  <h2>Abgerechnet für {{ monat_name(monat) }}</h2>
+  <table>
+    <tr><th>Mitarbeiter</th><th class="zahl-z">Brutto</th><th class="zahl-z">Lohnsteuer</th><th class="zahl-z">Soli</th><th class="zahl-z">KiSt</th><th class="zahl-z">SV AN</th><th class="zahl-z">SV AG</th><th class="zahl-z">Auszahlung</th><th>Buchung</th><th></th></tr>
+    {% for r in fertig %}{% set a = r.a %}
+    <tr>
+      <td>{{ r.name }}{% for h in a.hinweise %}<div class="etikett">{{ h }}</div>{% endfor %}</td>
+      <td class="zahl-z">{{ a.brutto | euro }}</td>
+      <td class="zahl-z">{{ (a.lohnsteuer if a.art != 'minijob' else a.pausch_steuer) | euro }}{% if a.art == 'minijob' %}<div class="etikett">pauschal</div>{% endif %}</td>
+      <td class="zahl-z">{{ a.soli | euro }}</td>
+      <td class="zahl-z">{{ a.kirchensteuer | euro }}</td>
+      <td class="zahl-z">{{ a.sv_an | euro }}</td>
+      <td class="zahl-z">{{ a.sv_ag | euro }}</td>
+      <td class="zahl-z"><strong>{{ a.auszahlung | euro }}</strong></td>
+      <td style="white-space:nowrap">{% if r.status == 'freigegeben' %}<span class="marke gruen">freigegeben</span>{% elif r.status == 'abgelehnt' %}<span class="marke gelb">abgelehnt</span>{% else %}<a class="marke gelb" href="/pruefen">wartet auf Freigabe</a>{% endif %}</td>
+      <td style="white-space:nowrap">
+        {% if r.datei %}<a href="/belege/datei/{{ r.datei }}" target="_blank">PDF</a>{% endif %}
+        {% if r.status != 'freigegeben' %}
+        <form method="post" action="/lohn/{{ r.id }}/loeschen" style="display:inline"><button class="klein gefahr" type="submit">Löschen</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}
