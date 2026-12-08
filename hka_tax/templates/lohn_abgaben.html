@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titel %}Lohnsteuer & SV-Beiträge · HKA Tax{% endblock %}
+{% block inhalt %}
+<h1>Lohnsteuer &amp; SV-Beiträge</h1>
+<p class="unter">Was für {{ monat_name(monat) }} ans Finanzamt und an die Krankenkassen geht. Die Werte zum Abtippen in ELSTER bzw. sv.net.</p>
+<div class="hinweis gross">{{ HINWEIS_PROFI }}</div>
+
+<form method="get" action="/lohn/abgaben" class="karte zeitraum-wahl keindruck">
+  <div>
+    <label for="monat">Monat</label>
+    <select id="monat" name="monat" onchange="this.form.submit()">
+      {% for m in monate %}<option value="{{ m }}" {{ 'selected' if m == monat }}>{{ monat_name(m) }}</option>{% endfor %}
+    </select>
+  </div>
+  <div><button type="submit">Anzeigen</button></div>
+</form>
+
+{% if not u.abrechnungen %}
+  <div class="karte leer" style="margin-top:16px">Für {{ monat_name(monat) }} gibt es noch keine Lohnabrechnungen. <a href="/lohn?monat={{ monat }}">Jetzt abrechnen</a></div>
+{% else %}
+{% if u.nicht_freigegeben %}<div class="hinweis gross" style="margin-top:16px">{{ u.nicht_freigegeben }} Lohnbuchung(en) sind noch nicht freigegeben. <a href="/pruefen">Zur Freigabe</a></div>{% endif %}
+
+<div class="raster" style="margin-top:16px">
+  <div class="karte">
+    <div class="etikett">Lohnsteuer-Anmeldung ans Finanzamt</div>
+    <div class="zahl">{{ u.lsta_gesamt | euro }}</div>
+    <div class="etikett">abgeben und zahlen bis {{ f.lsta | datum }}</div>
+  </div>
+  <div class="karte">
+    <div class="etikett">Sozialversicherung an die Kassen</div>
+    <div class="zahl">{{ u.sv_gesamt | euro }}</div>
+    <div class="etikett">Beitragsnachweis bis {{ f.nachweis | datum }}, Zahlung bis {{ f.sv | datum }}</div>
+  </div>
+</div>
+
+<div class="karte">
+  <h2>Lohnsteuer-Anmeldung {{ monat_name(monat) }}</h2>
+  <ol class="schritte">
+    <li>In „Mein ELSTER“ das Formular <strong>Lohnsteuer-Anmeldung {{ monat[:4] }}</strong> öffnen und als Zeitraum <strong>{{ monat_name(monat).split(' ')[0] }}</strong> wählen.</li>
+    <li>Die Beträge unten eintragen, leere Felder leer lassen. Bitte die Kennzahlen einmal mit dem Formular abgleichen.</li>
+    <li>Abgabe monatlich, wenn die Lohnsteuer im Vorjahr über 5.000 € lag, sonst quartalsweise oder jährlich (dann Monate zusammenrechnen).</li>
+  </ol>
+  <div class="tabelle-scroll">
+  <table class="ustva">
+    <tr><th>Kennzahl</th><th>Bezeichnung</th><th class="zahl-z">Betrag</th></tr>
+    <tr><td><span class="kz">86</span></td><td>Zahl der Arbeitnehmer (einschl. Aushilfs- und Teilzeitkräfte, ohne Minijobs mit 2 % Pauschsteuer)</td><td class="zahl-z">{{ u.zahl_arbeitnehmer }}</td></tr>
+    <tr><td><span class="kz">42</span></td><td>Summe der einzubehaltenden Lohnsteuer</td><td class="zahl-z">{{ u.lohnsteuer | euro }}</td></tr>
+    <tr><td><span class="kz">49</span></td><td>Solidaritätszuschlag</td><td class="zahl-z">{{ u.soli | euro }}</td></tr>
+    <tr><td><span class="kz">61</span></td><td>Evangelische Kirchensteuer</td><td class="zahl-z">{{ u.kist_ev | euro }}</td></tr>
+    <tr><td><span class="kz">62</span></td><td>Römisch-katholische Kirchensteuer</td><td class="zahl-z">{{ u.kist_rk | euro }}</td></tr>
+    <tr class="summe"><td><span class="kz">83</span></td><td>Gesamtbetrag</td><td class="zahl-z">{{ u.lsta_gesamt | euro }}</td></tr>
+  </table>
+  </div>
+  {% if u.pauschsteuer_minijob %}<p class="unter" style="margin-top:10px">Die pauschale Lohnsteuer der Minijobs ({{ u.pauschsteuer_minijob | euro }}) geht nicht ans Finanzamt, sondern mit den Beiträgen an die Minijob-Zentrale.</p>{% endif %}
+</div>
+
+<div class="karte" style="margin-top:16px">
+  <h2>Beiträge je Krankenkasse</h2>
+  <p class="unter">Arbeitnehmer- und Arbeitgeberanteil zusammen. So steht es im Beitragsnachweis, den die Kasse elektronisch (z. B. über sv.net) bekommt.</p>
+  <div class="tabelle-scroll">
+  <table>
+    <tr><th>Kasse</th><th class="zahl-z">KV</th><th class="zahl-z">PV</th><th class="zahl-z">RV</th><th class="zahl-z">AV</th><th class="zahl-z">U1</th><th class="zahl-z">U2</th><th class="zahl-z">Insolvenzgeld</th><th class="zahl-z">Pauschsteuer</th><th class="zahl-z">Summe</th></tr>
+    {% for kasse, k in u.sv_je_kasse.items() %}
+    <tr>
+      <td>{{ kasse }}</td>
+      {% for feld in ['kv', 'pv', 'rv', 'av', 'u1', 'u2', 'insolvenz', 'pausch'] %}<td class="zahl-z">{{ k[feld] | euro }}</td>{% endfor %}
+      <td class="zahl-z"><strong>{{ k.summe | euro }}</strong></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="karte ausblick" style="margin-top:16px">
+  <h2>Noch nicht eingebaut</h2>
+  <p>Elektronische Meldungen: Lohnsteuer-Anmeldung über ELSTER, Beitragsnachweise und DEÜV-Meldungen an die Krankenkassen, Lohnsteuerbescheinigung. Fristen ohne Feiertage gerechnet.</p>
+</div>
+{% endblock %}

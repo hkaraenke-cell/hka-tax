@@ -104,3 +104,6 @@ def _migrieren(con: sqlite3.Connection) -> None:
         # Gesetzt, wenn bewusst kein eigener Beleg nötig ist (z. B. Bankgebühren laut Kontoauszug).
         con.execute("ALTER TABLE belege ADD COLUMN ohne_beleg_grund TEXT")
         con.commit()
+
+    from . import lohn
+    lohn.einrichten(con)
