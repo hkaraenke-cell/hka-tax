@@ -33,6 +33,9 @@ KONTEN: dict[str, Konto] = {
         # Verbindlichkeiten
         Konto("3300", "Verbindlichkeiten aus Lieferungen und Leistungen", "passiv"),
         Konto("3500", "Sonstige Verbindlichkeiten", "passiv"),
+        Konto("3720", "Verbindlichkeiten aus Lohn und Gehalt", "passiv"),
+        Konto("3730", "Verbindlichkeiten aus Lohn- und Kirchensteuer", "passiv"),
+        Konto("3740", "Verbindlichkeiten im Rahmen der sozialen Sicherheit", "passiv"),
         Konto("3801", "Umsatzsteuer 7 %", "steuer"),
         Konto("3806", "Umsatzsteuer 19 %", "steuer"),
         # Erlöse
@@ -41,6 +44,13 @@ KONTEN: dict[str, Konto] = {
         # Material/Waren
         Konto("5300", "Wareneingang 7 % Vorsteuer", "aufwand"),
         Konto("5400", "Wareneingang 19 % Vorsteuer", "aufwand"),
+        # Personal (Lohnbuchungen)
+        Konto("6020", "Gehälter", "aufwand"),
+        Konto("6024", "Geschäftsführergehälter der GmbH-Gesellschafter", "aufwand"),
+        Konto("6035", "Löhne für Minijobs", "aufwand"),
+        Konto("6040", "Pauschale Steuer für Aushilfen", "aufwand"),
+        Konto("6110", "Gesetzliche soziale Aufwendungen", "aufwand"),
+        Konto("6130", "Freiwillige soziale Aufwendungen, lohnsteuerfrei", "aufwand"),
         # Sonstige betriebliche Aufwendungen
         Konto("6300", "Sonstige betriebliche Aufwendungen", "aufwand"),
         Konto("6310", "Miete (unbewegliche Wirtschaftsgüter)", "aufwand"),
