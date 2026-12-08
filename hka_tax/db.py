@@ -88,6 +88,8 @@ def verbinden(pfad: Path | None = None) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
+    from .steuerrecht import tabellen_anlegen
+    tabellen_anlegen(con)  # Steuer-Journal (Kategorie Steuerrecht)
     _migrieren(con)
     return con
 

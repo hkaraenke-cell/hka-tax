@@ -23,6 +23,7 @@ from . import lohn_routen
 from . import festschreibung as fs
 from . import jahresabschluss as ja
 from . import opos
+from . import steuerrecht as st
 from . import ustva
 from .auslesen import BILD_ENDUNGEN, rechnung_auslesen, text_aus_datei
 from .db import db_pfad, verbinden
@@ -569,6 +570,146 @@ def create_app(db_datei: Path | str | None = None) -> FastAPI:
         return seite(request, "opos.html", aktiv="opos", listen=listen, liste=liste,
                      l=listen["ausgang" if liste == "debitoren" else "eingang"],
                      ziel=opos.ZAHLUNGSZIEL_TAGE, stichtag=date.today().isoformat())
+
+    # ---------- Steuerrecht ----------
+    def steuer_jahr(jahr: str) -> str:
+        return jahr if re.fullmatch(r"\d{4}", jahr or "") else str(date.today().year)
+
+    def steuer_ctx(jahr: str) -> dict:
+        return dict(jahr=jahr, jahre=st.jahre(con), st=st, ST_KONTEN=st.konten())
+
+    @app.get("/steuerrecht", response_class=HTMLResponse)
+    def steuer_journal(request: Request, jahr: str = ""):
+        jahr = steuer_jahr(jahr)
+        alle = st.eintraege(con, jahr)
+        return seite(request, "steuer_journal.html", aktiv="steuer_journal", u=st.ueberleitung(con, jahr),
+                     entwuerfe=[s for s in alle if s["status"] == "entwurf"],
+                     gebucht=[s for s in alle if s["status"] == "gebucht"],
+                     offene_vorschlaege=[v for v in st.vorschlaege(con, jahr) if v["offen"]], **steuer_ctx(jahr))
+
+    @app.get("/steuerrecht/erfassen", response_class=HTMLResponse)
+    def steuer_erfassen(request: Request, jahr: str = "", id: int = 0):
+        jahr = steuer_jahr(jahr)
+        werte = dict(datum=f"{jahr}-12-31" if jahr != str(date.today().year) else date.today().isoformat(),
+                     art="ausserbilanziell", richtung="hinzurechnung", kategorie="", soll="", haben="",
+                     betrag="", text="", begruendung="")
+        if id:
+            try:
+                s = st.laden(con, id)
+                if s["status"] != "entwurf":
+                    raise bh.Fehler("Gebuchte Einträge können nicht geändert werden. Bitte stornieren.")
+            except bh.Fehler as e:
+                return weiter("/steuerrecht", jahr=jahr, fehler=str(e))
+            jahr = s["jahr"]
+            werte = {**s, "betrag": bh.euro(s["betrag_cent"]).replace(" €", "")}
+        return seite(request, "steuer_erfassen.html", aktiv="steuer_erfassen", werte=werte, bearbeiten_id=id,
+                     vorschlaege=st.vorschlaege(con, jahr), **steuer_ctx(jahr))
+
+    @app.post("/steuerrecht/erfassen")
+    def steuer_speichern(
+        request: Request, datum: str = Form(...), art: str = Form(...), betrag: str = Form(""),
+        text: str = Form(""), soll: str = Form(""), haben: str = Form(""), richtung: str = Form(""),
+        kategorie_b: str = Form(""), kategorie_a: str = Form(""), begruendung: str = Form(""),
+        bearbeiten_id: int = Form(0), aktion: str = Form("buchen"),
+    ):
+        werte = dict(datum=datum, art=art, betrag=betrag, text=text, soll=soll, haben=haben, richtung=richtung,
+                     kategorie=kategorie_b if art == "bilanz" else kategorie_a, begruendung=begruendung)
+        try:
+            e = st.Eingabe(datum=datum, art=art, betrag_cent=bh.parse_betrag(betrag), text=text,
+                           soll=soll.strip(), haben=haben.strip(), richtung=richtung,
+                           kategorie=werte["kategorie"], begruendung=begruendung)
+            if bearbeiten_id:
+                alt = st.laden(con, bearbeiten_id)
+                e.herkunft, e.quelle = alt["herkunft"], alt["quelle"]
+                st.aendern(con, bearbeiten_id, e)
+                sid = bearbeiten_id
+            else:
+                sid = st.anlegen(con, e)
+            if aktion == "buchen":
+                nr = st.buchen(con, sid)
+                meldung = f"Steuerbuchung S-{nr} gebucht."
+            else:
+                meldung = "Als Entwurf gespeichert."
+        except bh.Fehler as err:
+            jahr = steuer_jahr(datum[:4])
+            return seite(request, "steuer_erfassen.html", aktiv="steuer_erfassen", werte=werte, fehler=str(err),
+                         bearbeiten_id=bearbeiten_id, vorschlaege=st.vorschlaege(con, jahr), **steuer_ctx(jahr))
+        return weiter("/steuerrecht", jahr=datum[:4], meldung=meldung)
+
+    @app.post("/steuerrecht/uebernehmen")
+    def steuer_uebernehmen(jahr: str = Form(...), regel: str = Form(...), zurueck: str = Form("")):
+        jahr = steuer_jahr(jahr)
+        ziel = "/steuerrecht/erfassen" if zurueck == "erfassen" else "/steuerrecht"
+        try:
+            st.uebernehmen(con, jahr, regel)
+        except bh.Fehler as e:
+            return weiter(ziel, jahr=jahr, fehler=str(e))
+        return weiter("/steuerrecht", jahr=jahr, meldung="Aus der Buchhaltung übernommen (als Entwurf). Bitte prüfen und buchen.")
+
+    @app.post("/steuerrecht/{sid}/aktion")
+    def steuer_aktion(sid: int, aktion: str = Form(...)):
+        try:
+            jahr = st.laden(con, sid)["jahr"]
+            if aktion == "buchen":
+                meldung = f"Steuerbuchung S-{st.buchen(con, sid)} gebucht."
+            elif aktion == "loeschen":
+                st.loeschen(con, sid)
+                meldung = "Entwurf gelöscht."
+            elif aktion == "stornieren":
+                st.stornieren(con, sid)
+                meldung = "Storniert: die Gegenbuchung steht im Journal."
+            else:
+                raise bh.Fehler("Unbekannte Aktion.")
+        except bh.Fehler as e:
+            con.rollback()
+            return weiter("/steuerrecht", fehler=str(e))
+        return weiter("/steuerrecht", jahr=jahr, meldung=meldung)
+
+    @app.post("/steuerrecht/alle-buchen")
+    def steuer_alle_buchen(jahr: str = Form(...)):
+        jahr = steuer_jahr(jahr)
+        try:
+            n = st.alle_buchen(con, jahr)
+        except bh.Fehler as e:
+            con.rollback()
+            return weiter("/steuerrecht", jahr=jahr, fehler=str(e))
+        return weiter("/steuerrecht", jahr=jahr, meldung=f"{n} Entwurf/Entwürfe gebucht.")
+
+    @app.get("/steuerrecht.csv")
+    def steuer_csv(jahr: str = ""):
+        jahr = steuer_jahr(jahr)
+        puffer = io.StringIO()
+        w = csv.writer(puffer, delimiter=";")
+        w.writerow(["Nr", "Datum", "Art", "Soll", "Haben", "Hinzurechnung/Kürzung", "Kategorie", "Betrag",
+                    "Wirkung auf Einkommen", "Text", "Begründung", "Herkunft", "Storno"])
+        for s in reversed(st.eintraege(con, jahr, "gebucht")):
+            w.writerow([f"S-{s['nr']}", s["datum"], "Steuerbilanz" if s["art"] == "bilanz" else "außerbilanziell",
+                        s["soll"], s["haben"], s["richtung"], s["kategorie_name"],
+                        f"{s['betrag_cent']/100:.2f}".replace(".", ","), f"{s['wirkung']/100:.2f}".replace(".", ","),
+                        s["text"], s["begruendung"], s["herkunft"],
+                        "storniert" if s["storniert_durch"] else ("Storno" if s["storno_von"] else "")])
+        return StreamingResponse(
+            iter(["\ufeff" + puffer.getvalue()]), media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=steuer-journal-{jahr}.csv"})
+
+    @app.get("/steuerrecht/chat", response_class=HTMLResponse)
+    def steuer_chat(request: Request, jahr: str = ""):
+        jahr = steuer_jahr(jahr)
+        return seite(request, "steuer_chat.html", aktiv="steuer_chat", verlauf=st.chat_verlauf(con, jahr),
+                     entwuerfe=st.eintraege(con, jahr, "entwurf"), **steuer_ctx(jahr))
+
+    @app.post("/steuerrecht/chat")
+    async def steuer_chat_senden(jahr: str = Form(...), nachricht: str = Form(""), aktion: str = Form("senden")):
+        jahr = steuer_jahr(jahr)
+        if aktion == "leeren":
+            st.chat_leeren(con, jahr)
+            return weiter("/steuerrecht/chat", jahr=jahr, meldung="Chat geleert. Die Einträge im Journal bleiben.")
+        try:
+            erg = await run_in_threadpool(st.chat_senden, con, jahr, nachricht, ki.laden(daten_ordner), daten_ordner)
+        except (bh.Fehler, ki.KiFehler) as e:
+            con.rollback()
+            return weiter("/steuerrecht/chat", jahr=jahr, fehler=str(e))
+        return RedirectResponse(f"/steuerrecht/chat?jahr={jahr}#ende", status_code=303)
 
     # ---------- Konten ----------
     @app.get("/konten", response_class=HTMLResponse)

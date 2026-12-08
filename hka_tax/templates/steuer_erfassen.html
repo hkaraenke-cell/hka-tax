@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block titel %}Steuerbuchung erfassen · HKA Tax{% endblock %}
+{% block inhalt %}
+<div class="steuer-kopf">
+  <div>
+    <h1>{{ 'Entwurf ändern' if bearbeiten_id else 'Steuerbuchung erfassen' }}</h1>
+    <p class="unter">Für Abweichungen, die nur steuerlich gelten. Die Buchhaltung selbst bleibt unverändert.</p>
+  </div>
+  {% if not bearbeiten_id %}{% with jahr_ziel = "/steuerrecht/erfassen" %}{% include "_steuer_jahr.html" %}{% endwith %}{% endif %}
+</div>
+
+<div class="steuer-raster">
+<form class="formular karte" method="post" action="/steuerrecht/erfassen" id="steuer-form">
+  <input type="hidden" name="bearbeiten_id" value="{{ bearbeiten_id or 0 }}">
+  <div class="breit">
+    <label>Art</label>
+    <div class="umschalter">
+      <label><input type="radio" name="art" value="ausserbilanziell" {{ 'checked' if werte.art != 'bilanz' }}>Hinzurechnung / Kürzung<br><span class="etikett">außerhalb der Bilanz</span></label>
+      <label><input type="radio" name="art" value="bilanz" {{ 'checked' if werte.art == 'bilanz' }}>Buchungssatz Steuerbilanz<br><span class="etikett">Soll an Haben</span></label>
+    </div>
+  </div>
+
+  <div class="nur-ausserbilanziell breit">
+    <div class="umschalter">
+      <label><input type="radio" name="richtung" value="hinzurechnung" {{ 'checked' if werte.richtung != 'kuerzung' }}>+ Hinzurechnung</label>
+      <label><input type="radio" name="richtung" value="kuerzung" {{ 'checked' if werte.richtung == 'kuerzung' }}>− Kürzung</label>
+    </div>
+  </div>
+  <div class="nur-ausserbilanziell breit">
+    <label for="kategorie_a">Grund</label>
+    <select id="kategorie_a" name="kategorie_a">
+      {% for k, (name, richt, grundlage) in st.KATEGORIEN.items() %}
+      <option value="{{ k }}" data-richtung="{{ richt }}" {{ 'selected' if werte.kategorie == k }}>{{ name }}{{ ' (' ~ grundlage ~ ')' if grundlage }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="nur-bilanz">
+    <label for="soll">Soll-Konto</label>
+    <input id="soll" name="soll" value="{{ werte.soll }}" list="st-konten" inputmode="numeric" maxlength="4" placeholder="z. B. 6220">
+    <div class="kontoname" data-fuer="soll"></div>
+  </div>
+  <div class="nur-bilanz">
+    <label for="haben">Haben-Konto</label>
+    <input id="haben" name="haben" value="{{ werte.haben }}" list="st-konten" inputmode="numeric" maxlength="4" placeholder="z. B. 0650">
+    <div class="kontoname" data-fuer="haben"></div>
+  </div>
+  <div class="nur-bilanz breit">
+    <label for="kategorie_b">Art der Abweichung</label>
+    <select id="kategorie_b" name="kategorie_b">
+      {% for k, name in st.BILANZ_KATEGORIEN.items() %}<option value="{{ k }}" {{ 'selected' if werte.kategorie == k }}>{{ name }}</option>{% endfor %}
+    </select>
+  </div>
+
+  <div>
+    <label for="datum">Datum</label>
+    <input id="datum" type="date" name="datum" value="{{ werte.datum }}" required>
+  </div>
+  <div>
+    <label for="betrag">Betrag (€)</label>
+    <input id="betrag" name="betrag" value="{{ werte.betrag }}" inputmode="decimal" placeholder="0,00" required>
+  </div>
+  <div class="breit">
+    <label for="text">Buchungstext</label>
+    <input id="text" name="text" value="{{ werte.text }}" maxlength="80" required placeholder="z. B. Bewirtung 30 % nicht abziehbar">
+  </div>
+  <div class="breit">
+    <label for="begruendung">Begründung / Notiz <span class="etikett">(optional)</span></label>
+    <input id="begruendung" name="begruendung" value="{{ werte.begruendung }}" maxlength="500">
+  </div>
+  <div class="breit aktionen" style="margin:0">
+    <button type="submit" name="aktion" value="buchen" class="primaer">Buchen</button>
+    <button type="submit" name="aktion" value="entwurf">Als Entwurf speichern</button>
+    <a href="/steuerrecht?jahr={{ jahr }}">Abbrechen</a>
+  </div>
+</form>
+
+<div>
+  {% if not bearbeiten_id %}
+  <div class="karte">
+    <h2>Aus der Buchhaltung {{ jahr }} übernehmen</h2>
+    {% if vorschlaege %}
+    <table class="mini">
+      {% for v in vorschlaege %}
+      <tr>
+        <td>{{ v.kategorie_name }}<span class="erklaerung">{{ v.erklaerung }} Konten {{ v.konten | join(', ') }}: {{ v.basis | euro }}</span></td>
+        <td class="zahl-z">{% if v.offen %}{{ '+' if v.richtung == 'hinzurechnung' else '−' }} {{ v.betrag | euro }}{% endif %}</td>
+        <td>
+          {% if v.offen %}
+          <form method="post" action="/steuerrecht/uebernehmen" class="inline">
+            <input type="hidden" name="jahr" value="{{ jahr }}"><input type="hidden" name="regel" value="{{ v.key }}"><input type="hidden" name="zurueck" value="erfassen">
+            <button class="klein">Übernehmen</button>
+          </form>
+          {% else %}<span class="marke gruen">erledigt</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="etikett">In der Buchhaltung {{ jahr }} gibt es noch nichts, was das Programm automatisch erkennt (Bewirtung, nicht abziehbare Geschenke, Ertragsteuern).</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="karte" style="margin-top:16px">
+    <h2>Beispiele</h2>
+    <ul class="beispiele">
+      <li><strong>Hinzurechnung</strong>, Geldbußen: Bußgeld 80 € wurde als Aufwand gebucht.</li>
+      <li><strong>Kürzung</strong>, Investitionsabzugsbetrag: geplante Anschaffung 20.000 €, Abzug 50 % = 10.000 €.</li>
+      <li><strong>Steuerbilanz</strong>, Rückstellung für drohende Verluste auflösen: 3070 an 6960.</li>
+    </ul>
+    {% if st.CHAT_AKTIV %}<p class="etikett">Unsicher? Im <a href="/steuerrecht/chat?jahr={{ jahr }}">Steuer-Chat</a> beschreiben, die KI schlägt die Buchung vor.</p>{% endif %}
+  </div>
+</div>
+</div>
+
+<datalist id="st-konten">{% for nr, name in ST_KONTEN.items() %}<option value="{{ nr }}">{{ name }}</option>{% endfor %}</datalist>
+<script>
+(function () {
+  var form = document.getElementById("steuer-form"), namen = {{ ST_KONTEN | tojson }};
+  function art() { return form.querySelector("input[name=art]:checked").value; }
+  function zeigen() {
+    var a = art();
+    form.querySelectorAll(".nur-bilanz").forEach(function (el) { el.hidden = a !== "bilanz"; });
+    form.querySelectorAll(".nur-ausserbilanziell").forEach(function (el) { el.hidden = a === "bilanz"; });
+    form.soll.required = form.haben.required = a === "bilanz";
+  }
+  function kontonamen() {
+    ["soll", "haben"].forEach(function (f) {
+      var v = form[f].value.trim();
+      form.querySelector('.kontoname[data-fuer="' + f + '"]').textContent = v ? (namen[v] || (v.length === 4 ? "Konto ohne Namen (bitte prüfen)" : "")) : "";
+    });
+  }
+  form.querySelectorAll("input[name=art]").forEach(function (el) { el.addEventListener("change", zeigen); });
+  form.kategorie_a.addEventListener("change", function () {
+    var r = this.selectedOptions[0].dataset.richtung;
+    var ziel = form.querySelector("input[name=richtung][value=" + r + "]");
+    if (ziel) ziel.checked = true;
+  });
+  form.soll.addEventListener("input", kontonamen); form.haben.addEventListener("input", kontonamen);
+  zeigen(); kontonamen();
+})();
+</script>
+{% endblock %}
